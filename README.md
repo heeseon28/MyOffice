@@ -37,7 +37,7 @@ Each concept does a real job in the app (code in `js/engine/`, pure functions te
 | Forecast finish date and "N days late/early" on the whiteboard | Least-squares linear regression on (day, tasks finished) | Machine Learning | `regression.js` |
 | "Next task" on the desk memo | Binary-heap priority queue, score = importance × urgency | Data Structures | `heap.js`, `tasks.js` |
 | Task order that respects "after #2" dependencies, with cycle detection | Topological sort (Kahn's algorithm, BFS) with the heap as its queue | Discrete Math (graphs) | `graph.js` |
-| Today's plan that fills your free minutes | EDF (Earliest Deadline First) scheduling | Computer Organization (processes) | `tasks.js` |
+| Today's plan that fills your free minutes, in the same order as "Next task"; the Engine Room compares it with EDF (Earliest Deadline First) | Scheduling: priority order vs. EDF | Computer Organization (processes) | `tasks.js` |
 | Advisor mood: idle / thinking / talking / celebrate / error | Finite state machine with a transition table | Discrete Math (FSM) | `fsm.js` |
 | Repeated questions answered instantly; failed calls retried | LRU cache; exponential backoff with jitter | Computer Organization (caching, TCP) | `net.js` |
 | Your character walks around the furniture to the object you click | A* search with the Manhattan heuristic | Artificial Intelligence | `astar.js` |
@@ -46,7 +46,7 @@ Each concept does a real job in the app (code in `js/engine/`, pure functions te
 
 The AI also receives the app's own analysis (recommended task order and forecast), so its advice matches what the planner computed.
 
-**Quick-add syntax** on the desk memo: `Make slides !3 @12-10 ~45m #2` means importance 3, due Dec 10, about 45 minutes, after task #2.
+**Quick-add syntax** on the desk memo: `Make slides !3 @12-10 ~45m #2` means importance 3, due Dec 10, about 45 minutes, after task #2. Click a task's text to edit it with the same syntax.
 
 ## Tech stack
 

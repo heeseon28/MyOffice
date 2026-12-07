@@ -140,6 +140,7 @@ function renderScene() {
 function renderHud() {
   document.getElementById('office-name').textContent = tx(office.name);
   document.getElementById('advisor-name').textContent = tx(office.advisor.name);
+  document.getElementById('back-link').ariaLabel = t('office.backLabel');
   document.title = `${tx(office.name)} · MyOffice`;
   document.getElementById('dday').textContent = ddayText(office.deadline) || t('office.noDeadline');
   const pct = progress(office);
@@ -149,6 +150,8 @@ function renderHud() {
 
 function renderPanel() {
   document.querySelectorAll('[role=tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  document.querySelectorAll('.obj').forEach((o) => o.classList.toggle('active', o.dataset.tab === tab));
+  document.getElementById('office-layout').dataset.tab = tab;
   body.replaceChildren();
   ({ advisor: renderAdvisor, memo: renderMemo, whiteboard: renderWhiteboard, cabinet: renderCabinet })[tab]();
 }
@@ -156,18 +159,31 @@ function renderPanel() {
 // ---------- Advisor (AI chat) ----------
 function renderAdvisor() {
   const thinking = mood === 'thinking';
+  body.append(
+    el('p', {
+      className: 'chat-ctx',
+      title: t('chat.knowsTitle'),
+      textContent: t('chat.knows', { goal: tx(office.goal) || '—', prefs: tx(office.preferences) || '—' }),
+    })
+  );
   const log = el('div', { className: 'chat-log' });
+  if (!office.chat.length) log.append(el('div', { className: 'msg assistant' }, el('div', { textContent: t('chat.greeting') })));
   office.chat.forEach((m) => {
     const bubble = el('div', { className: `msg ${m.role}` }, el('div', { textContent: tx(m.content) }));
     if (m.role === 'assistant') {
+      const text = tx(m.content);
+      const pinned = office.whiteboard.some((p) => tx(p) === text);
       bubble.append(
         el('button', {
           type: 'button',
-          className: 'mini-btn',
-          textContent: t('chat.pin'),
+          className: 'mini-btn pin',
+          textContent: pinned ? '📌 ✓' : t('chat.pin'),
+          title: t('chat.pinTitle'),
+          disabled: pinned,
           onclick: () => {
-            office.whiteboard.push(tx(m.content));
+            office.whiteboard.push(text);
             persist();
+            renderPanel();
             toast(t('chat.pinned'));
           },
         })
@@ -187,31 +203,49 @@ function renderAdvisor() {
     );
   }
 
-  const input = el('input', { name: 'q', placeholder: t('chat.placeholder'), maxLength: 1000, autocomplete: 'off', value: draft });
+  const input = el('input', {
+    name: 'q',
+    placeholder: t('chat.placeholder', { name: tx(office.advisor.name) }),
+    maxLength: 1000,
+    autocomplete: 'off',
+    value: draft,
+  });
   input.oninput = () => (draft = input.value);
   const form = el('form', { className: 'chat-form' }, input, el('button', { className: 'btn btn-small', textContent: t('chat.send'), disabled: thinking }));
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    const q = input.value.trim();
+  const submit = (q) => {
     if (!q || mood === 'thinking') return;
     draft = '';
     office.chat.push({ role: 'user', content: q });
     persist();
     ask();
   };
-  const clear = el('button', {
-    type: 'button',
-    className: 'mini-btn subtle',
-    textContent: t('chat.clear'),
-    onclick: () => {
-      if (!confirm(t('chat.confirmClear'))) return;
-      office.chat = [];
-      lastError = null;
-      persist();
-      renderPanel();
-    },
-  });
-  body.append(log, form, clear);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    submit(input.value.trim());
+  };
+  const dock = el('div', { className: 'dock' });
+  // Starter questions until the user has asked something: one click gets a real answer.
+  if (!office.chat.some((m) => m.role === 'user')) {
+    dock.append(el('div', { className: 'starters' }, ...['chat.s1', 'chat.s2', 'chat.s3'].map((k) => el('button', { type: 'button', className: 'mini-btn', textContent: t(k), onclick: () => submit(t(k)) }))));
+  }
+  dock.append(form);
+  if (office.chat.length > 1) {
+    dock.append(
+      el('button', {
+        type: 'button',
+        className: 'mini-btn subtle clear-chat',
+        textContent: t('chat.clear'),
+        onclick: () => {
+          if (!confirm(t('chat.confirmClear'))) return;
+          office.chat = [];
+          lastError = null;
+          persist();
+          renderPanel();
+        },
+      })
+    );
+  }
+  body.append(log, dock);
   log.scrollTop = log.scrollHeight;
 }
 
@@ -249,98 +283,153 @@ async function ask() {
   if (tab === 'advisor') renderPanel();
 }
 
-// ---------- Desk memo (to-do + progress + next task) ----------
+// ---------- Desk memo (to-do + next task) ----------
+// A task written back in quick-add syntax, so editing uses the same rules as adding.
+function toSyntax(item, numOf) {
+  return [
+    tx(item.text),
+    item.importance !== 2 && `!${item.importance}`,
+    item.due && `@${item.due.slice(5)}`,
+    item.est !== 30 && `~${item.est}m`,
+    ...item.deps.filter((d) => numOf.has(d)).map((d) => `#${numOf.get(d)}`),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+function taskRow(item, i, { day, next, numOf, openIds, rankOf }) {
+  const openDep = item.deps.find((d) => openIds.has(d));
+  const box = el('input', {
+    type: 'checkbox',
+    checked: item.done,
+    ariaLabel: tx(item.text),
+    onchange: () => {
+      item.done = box.checked;
+      if (item.done) {
+        item.doneAt = day; // feeds the finish forecast
+        send('CHEER');
+      } else delete item.doneAt;
+      persist();
+      renderPanel();
+    },
+  });
+  // Only what is unusual gets a chip: defaults (importance 2, 30 min) stay quiet.
+  const soon = item.due && dayNum(item.due) - dayNum(day) <= 1;
+  const chips = item.done
+    ? []
+    : [
+        item.importance === 3 && { text: '★', cls: 'chip hot', title: t('memo.important') },
+        item.due && { text: item.due.slice(5).replace('-', '/'), cls: soon ? 'chip soon' : 'chip' },
+        item.est !== 30 && { text: `${item.est}m` },
+        openDep && { text: `🔒 #${numOf.get(openDep)}`, title: t('memo.blocked', { n: numOf.get(openDep) }) },
+      ]
+        .filter(Boolean)
+        .map((c) => el('span', { className: c.cls ?? 'chip', textContent: c.text, title: c.title ?? '' }));
+
+  const text = el('button', { type: 'button', className: 'todo-text', textContent: tx(item.text), title: t('memo.edit') });
+  const main = el('span', { className: 'todo-main' }, text, chips.length ? el('span', { className: 'chips' }, ...chips) : '');
+  text.onclick = () => {
+    const edit = el('input', { className: 'todo-edit', value: toSyntax(item, numOf), maxLength: 300, ariaLabel: t('memo.edit') });
+    let closed = false;
+    const finish = (save) => {
+      if (closed) return;
+      closed = true;
+      const parsed = save && parseTask(edit.value, office.todos, day);
+      if (parsed?.text) {
+        parsed.deps = parsed.deps.filter((d) => d !== item.id);
+        Object.assign(item, parsed);
+        persist();
+      }
+      renderPanel();
+    };
+    edit.onkeydown = (e) => {
+      if (e.key === 'Enter') finish(true);
+      if (e.key === 'Escape') finish(false);
+    };
+    edit.onblur = () => finish(true);
+    main.replaceChildren(edit);
+    edit.focus();
+  };
+  return el(
+    'li',
+    { className: [item.done && 'done', item.id === next?.id && 'next'].filter(Boolean).join(' ') },
+    el('span', { className: 'num', textContent: `#${i + 1}`, title: rankOf.has(item.id) ? `${t('memo.next').replace('▶ ', '')}: ${rankOf.get(item.id)}` : '' }),
+    box,
+    main,
+    el('button', { type: 'button', className: 'mini-btn subtle del', textContent: '✕', ariaLabel: t('memo.delete'), onclick: () => removeWithUndo(office.todos, i) })
+  );
+}
+
 function renderMemo() {
   const day = today();
   const plan = planOrder(office, day);
-  const next = plan.order[0];
-  const rankOf = new Map(plan.order.map((x, i) => [x.id, i + 1]));
-  const numOf = new Map(office.todos.map((x, i) => [x.id, i + 1]));
-  const open = new Set(office.todos.filter((x) => !x.done).map((x) => x.id));
+  const ctx = {
+    day,
+    next: plan.order[0],
+    numOf: new Map(office.todos.map((x, i) => [x.id, i + 1])),
+    openIds: new Set(office.todos.filter((x) => !x.done).map((x) => x.id)),
+    rankOf: new Map(plan.order.map((x, i) => [x.id, i + 1])),
+  };
 
-  const pct = progress(office);
-  const bar = el('div', { className: 'bar big' }, el('div', { className: 'bar-fill' }));
-  bar.firstChild.style.width = `${pct}%`;
-  body.append(el('div', { className: 'memo-progress' }, bar, el('strong', { textContent: `${pct}%` })));
-
-  if (next) body.append(el('div', { className: 'next-card' }, el('strong', { textContent: t('memo.next') }), el('span', { textContent: tx(next.text) })));
-  else if (office.todos.length && !open.size) body.append(el('div', { className: 'next-card', textContent: t('memo.allDone') }));
+  if (ctx.next) body.append(el('div', { className: 'next-card' }, el('strong', { textContent: t('memo.next') }), el('span', { textContent: tx(ctx.next.text) })));
+  else if (office.todos.length && !ctx.openIds.size) body.append(el('div', { className: 'next-card', textContent: t('memo.allDone') }));
   if (plan.cyclic.length) {
     body.append(el('p', { className: 'warn', textContent: t('memo.cycle', { names: plan.cyclic.map((x) => tx(x.text)).join(', ') }) }));
   }
 
-  const list = el('ul', { className: 'todo-list' });
-  office.todos.forEach((item, i) => {
-    const blocked = !item.done && item.deps.some((d) => open.has(d));
-    const box = el('input', {
-      type: 'checkbox',
-      checked: item.done,
-      onchange: () => {
-        item.done = box.checked;
-        if (item.done) {
-          item.doneAt = day; // feeds the finish forecast
-          send('CHEER');
-        } else delete item.doneAt;
-        persist();
-        renderPanel();
-      },
-    });
-    const chips = [
-      rankOf.has(item.id) && { text: String(rankOf.get(item.id)), cls: 'chip rank', title: t('memo.rank', { n: rankOf.get(item.id) }) },
-      { text: '★'.repeat(item.importance) },
-      item.due && { text: `📅 ${item.due.slice(5)}` },
-      { text: `⏱ ${item.est}m` },
-      ...item.deps.filter((d) => numOf.has(d)).map((d) => ({ text: `↳ #${numOf.get(d)}` })),
-      blocked && { text: '🔒', title: t('memo.blocked') },
-    ]
-      .filter(Boolean)
-      .map((c) => el('span', { className: c.cls ?? 'chip', textContent: c.text, title: c.title ?? '' }));
-    list.append(
-      el(
-        'li',
-        { className: [item.done && 'done', item.id === next?.id && 'next'].filter(Boolean).join(' ') },
-        el('span', { className: 'num', textContent: `#${i + 1}` }),
-        el('label', {}, box, el('span', { className: 'todo-main' }, el('span', { className: 'todo-text', textContent: tx(item.text) }), el('span', { className: 'chips' }, ...chips))),
-        el('button', { type: 'button', className: 'mini-btn subtle', textContent: '✕', ariaLabel: t('memo.delete'), onclick: () => removeWithUndo(office.todos, i) })
-      )
-    );
-  });
-  if (!office.todos.length) list.append(el('li', { className: 'empty', textContent: t('memo.empty') }));
+  const open = el('ul', { className: 'todo-list' });
+  const done = el('ul', { className: 'todo-list' });
+  office.todos.forEach((item, i) => (item.done ? done : open).append(taskRow(item, i, ctx)));
+  if (!office.todos.length) open.append(el('li', { className: 'empty', textContent: t('memo.empty') }));
+  body.append(open);
+  if (done.children.length) {
+    body.append(el('details', { className: 'done-group' }, el('summary', { textContent: t('memo.doneGroup', { n: done.children.length }) }), done));
+  }
   body.append(
-    list,
-    addForm('memo.placeholder', 'memo.add', (text) => {
-      const task = parseTask(text, office.todos, today());
-      if (!task.text) return false;
-      office.todos.push({ id: uid(), done: false, ...task });
-    }),
-    el('p', { className: 'hint', textContent: t('memo.syntax') })
+    el(
+      'div',
+      { className: 'dock' },
+      addForm('memo.placeholder', 'memo.add', (text) => {
+        const task = parseTask(text, office.todos, today());
+        if (!task.text) return false;
+        office.todos.push({ id: uid(), done: false, ...task });
+      }),
+      el('details', { className: 'tips' }, el('summary', { textContent: t('memo.tips') }), el('p', { textContent: t('memo.syntax') }))
+    )
   );
 }
 
-// ---------- Whiteboard (D-day, forecast, today's plan, pinned plans) ----------
+// ---------- Whiteboard (forecast, today's plan, pinned answers) ----------
 function forecastBox(day) {
   if (!office.todos.some((x) => !x.done)) return '';
   const fc = forecast(office.todos, day);
-  const box = el('div', { className: 'wb-box' }, el('strong', { textContent: t('wb.forecast') }));
+  const box = el('section', { className: 'wb-box' }, el('h3', { textContent: t('wb.forecast') }));
   if (!fc?.finish) {
     box.append(el('p', { className: 'empty', textContent: t(fc?.line ? 'wb.fcStall' : 'wb.fcNeed') }));
     return box;
   }
-  box.append(el('p', { textContent: t('wb.fcDate', { date: fc.finish, pace: fc.perDay.toFixed(2) }) }));
+  const pace = (fc.perDay * 7).toFixed(1);
   if (office.deadline) {
     const diff = dayNum(office.deadline) - dayNum(fc.finish);
     const msg = diff > 0 ? t('wb.fcEarly', { n: diff }) : diff < 0 ? t('wb.fcLate', { n: -diff }) : t('wb.fcOnDay');
-    box.append(el('p', { className: diff < 0 ? 'late' : 'ok', textContent: msg }));
-  }
+    box.append(el('p', { className: `verdict ${diff < 0 ? 'late' : 'ok'}`, textContent: msg }));
+    box.append(el('p', { className: 'sub', textContent: t('wb.fcDetail', { date: fc.finish, deadline: office.deadline, pace }) }));
+    if (diff < 0) box.append(el('p', { className: 'sub', textContent: t('wb.fcTip') }));
+  } else box.append(el('p', { className: 'sub', textContent: t('wb.fcDetailNoDl', { date: fc.finish, pace }) }));
   return box;
 }
 
+const FREE_CHOICES = [30, 60, 90, 120, 180, 240];
+
 function scheduleBox(day) {
   const now = new Date();
-  startAt ??= Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30;
+  const soonest = Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30;
+  const tomorrow = startAt === null && soonest > 22 * 60; // too late tonight: plan tomorrow morning
+  startAt ??= tomorrow ? 9 * 60 : soonest;
   const list = el('ol', { className: 'sched' });
   const draw = () => {
-    const { blocks, later } = packDay(planOrder(office, day, 'edf').order, startAt, freeMin);
+    // Same order as "Next task" (priority), cut off at midnight.
+    const { blocks, later } = packDay(planOrder(office, day).order, startAt, Math.min(freeMin, 24 * 60 - startAt));
     list.replaceChildren(
       ...blocks.map((b) =>
         el('li', {}, el('span', { className: 'time', textContent: `${hhmm(b.start)}–${hhmm(b.end)}` }), el('span', { textContent: `${tx(b.task.text)}${b.partial ? ` ${t('wb.partial')}` : ''}` }))
@@ -349,36 +438,29 @@ function scheduleBox(day) {
     if (!blocks.length) list.append(el('li', { className: 'empty', textContent: t('wb.noTasks') }));
     if (later.length) list.append(el('li', { className: 'empty', textContent: t('wb.later', { names: later.map((x) => tx(x.text)).join(', ') }) }));
   };
-  const start = el('input', { type: 'time', value: hhmm(startAt), step: 900 });
+  const start = el('input', { type: 'time', value: hhmm(startAt), step: 900, ariaLabel: t('wb.from') });
   start.onchange = () => {
     const [h, m] = start.value.split(':').map(Number);
     if (Number.isFinite(h) && Number.isFinite(m)) startAt = h * 60 + m;
     draw();
   };
-  const free = el('input', { type: 'number', value: freeMin, min: 15, max: 720, step: 15 });
+  const free = el('select', { ariaLabel: t('wb.for') }, ...FREE_CHOICES.map((n) => el('option', { value: n, textContent: t('wb.minutes', { n }), selected: n === freeMin })));
   free.onchange = () => {
-    freeMin = Math.min(Math.max(Number(free.value) || 0, 15), 720);
-    free.value = freeMin;
+    freeMin = Number(free.value);
     draw();
   };
   draw();
   return el(
-    'div',
+    'section',
     { className: 'wb-box' },
-    el('strong', { textContent: t('wb.schedule') }),
-    el('div', { className: 'sched-inputs' }, el('label', {}, t('wb.start'), start), el('label', {}, t('wb.free'), free)),
+    el('h3', { textContent: t(tomorrow ? 'wb.scheduleTomorrow' : 'wb.schedule') }),
+    el('div', { className: 'sched-inputs' }, t('wb.from'), start, free, t('wb.for')),
     list
   );
 }
 
 function renderWhiteboard() {
   const day = today();
-  const head = el(
-    'div',
-    { className: 'wb-head' },
-    el('span', { className: 'badge big', textContent: ddayText(office.deadline) || t('office.noDeadline') }),
-    el('span', { textContent: office.deadline ? `${t('wb.deadline')}: ${office.deadline}` : '' })
-  );
   const list = el('div', { className: 'wb-list' });
   office.whiteboard.forEach((plan, i) =>
     list.append(
@@ -386,12 +468,12 @@ function renderWhiteboard() {
         'div',
         { className: 'wb-note' },
         el('div', { textContent: tx(plan) }),
-        el('button', { type: 'button', className: 'mini-btn subtle', textContent: '✕', onclick: () => removeWithUndo(office.whiteboard, i) })
+        el('button', { type: 'button', className: 'mini-btn subtle del', textContent: '✕', ariaLabel: t('memo.delete'), onclick: () => removeWithUndo(office.whiteboard, i) })
       )
     )
   );
   if (!office.whiteboard.length) list.append(el('p', { className: 'empty', textContent: t('wb.empty') }));
-  body.append(head, forecastBox(day), scheduleBox(day), el('strong', { textContent: t('wb.plans') }), list);
+  body.append(forecastBox(day), scheduleBox(day), el('section', { className: 'wb-box' }, el('h3', { textContent: t('wb.plans') }), list));
 }
 
 // ---------- Cabinet (notes & links; the closest ones are sent to the AI) ----------
@@ -408,17 +490,17 @@ function renderCabinet() {
         {},
         el('span', { textContent: '📁 ' }),
         content,
-        el('button', { type: 'button', className: 'mini-btn subtle', textContent: '✕', onclick: () => removeWithUndo(office.cabinet, i) })
+        el('button', { type: 'button', className: 'mini-btn subtle del', textContent: '✕', ariaLabel: t('memo.delete'), onclick: () => removeWithUndo(office.cabinet, i) })
       )
     );
   });
   if (!office.cabinet.length) list.append(el('li', { className: 'empty', textContent: t('cab.empty') }));
-  body.append(list, addForm('cab.placeholder', 'cab.add', (text) => office.cabinet.push(text)));
+  body.append(list, el('div', { className: 'dock' }, addForm('cab.placeholder', 'cab.add', (text) => office.cabinet.push(text))));
 }
 
 // onAdd may return false to reject the input.
 function addForm(phKey, btnKey, onAdd) {
-  const input = el('input', { placeholder: t(phKey), maxLength: 300 });
+  const input = el('input', { placeholder: t(phKey), maxLength: 300, ariaLabel: t(phKey) });
   const form = el('form', { className: 'add-form' }, input, el('button', { className: 'btn btn-small', textContent: t(btnKey) }));
   form.onsubmit = (e) => {
     e.preventDefault();
@@ -426,6 +508,7 @@ function addForm(phKey, btnKey, onAdd) {
     if (!v || onAdd(v) === false) return;
     persist();
     renderPanel();
+    body.querySelector('.add-form input')?.focus(); // keep typing the next one
   };
   return form;
 }
@@ -456,7 +539,10 @@ if (!office) {
     renderPanel();
     paintMood();
   });
+  const wanted = new URLSearchParams(location.search).get('tab'); // links from the Engine Room
+  if (['advisor', 'memo', 'whiteboard', 'cabinet'].includes(wanted)) tab = wanted;
   renderScene();
   renderHud();
   renderPanel();
+  if (wanted) walkTo(tab);
 }

@@ -135,5 +135,5 @@ export const FLOOR = {
     '##..######.###..',
   ],
   start: [14, 4],
-  spots: { whiteboard: [3, 0], cabinet: [2, 3], memo: [7, 2], advisor: [10, 4] },
+  spots: { whiteboard: [3, 0], cabinet: [2, 3], memo: [10, 2], advisor: [10, 4] },
 };

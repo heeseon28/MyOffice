@@ -2,7 +2,7 @@ import { Heap } from './heap.js';
 
 // A* search on a tile grid ('#' = blocked), 4-way moves of cost 1.
 // Manhattan distance never overestimates on such a grid (admissible), so the path found is a shortest one.
-// Returns { path: [[x, y], ...] from start to goal, or null; expanded: number of tiles popped }.
+// Returns { path: [[x, y], ...] from start to goal, or null; expanded: count; closed: tiles popped, in order }.
 export function astar(grid, [sx, sy], [gx, gy]) {
   const W = grid[0].length;
   const H = grid.length;
@@ -12,19 +12,19 @@ export function astar(grid, [sx, sy], [gx, gy]) {
   const from = new Map();
   const open = new Heap((a, b) => a.f < b.f || (a.f === b.f && a.h < b.h));
   open.push({ x: sx, y: sy, g: 0, h: h(sx, sy), f: h(sx, sy) });
-  let expanded = 0;
+  const closed = [];
   while (open.size) {
     const c = open.pop();
     const ck = key(c.x, c.y);
     if (c.g > g.get(ck)) continue; // stale entry: a shorter way here was found later
-    expanded++;
+    closed.push([c.x, c.y]);
     if (c.x === gx && c.y === gy) {
       const path = [[gx, gy]];
       for (let k = ck; from.has(k); ) {
         k = from.get(k);
         path.unshift([k % W, Math.floor(k / W)]);
       }
-      return { path, expanded };
+      return { path, expanded: closed.length, closed };
     }
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const x = c.x + dx;
@@ -39,5 +39,5 @@ export function astar(grid, [sx, sy], [gx, gy]) {
       }
     }
   }
-  return { path: null, expanded };
+  return { path: null, expanded: closed.length, closed };
 }
