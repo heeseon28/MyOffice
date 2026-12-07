@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lobby · MyOffice</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏢</text></svg>">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="/">🏢 MyOffice</a>
+    <nav>
+      <a href="/" data-i18n="nav.home">홈</a>
+      <a href="/lobby" data-i18n="nav.lobby">로비</a>
+      <a href="/about" data-i18n="nav.guide">가이드</a>
+      <button id="lang-toggle" class="lang-btn" type="button">EN</button>
+    </nav>
+  </header>
+  <main>
+    <div class="page-head">
+      <h1 class="pixel-title" data-i18n="lobby.title"></h1>
+      <p data-i18n="lobby.desc"></p>
+    </div>
+    <section class="building">
+      <div class="building-sign" data-i18n="lobby.building"></div>
+      <div class="doors" id="doors"></div>
+    </section>
+  </main>
+  <dialog id="office-dialog" class="win dialog">
+    <form id="office-form">
+      <h2 class="win-title" id="form-title"></h2>
+      <div class="win-body form-grid">
+        <label><span data-i18n="form.name"></span><input name="name" required maxlength="40"></label>
+        <label><span data-i18n="form.advisor"></span><input name="advisor" maxlength="30" data-i18n-ph="form.advisorPh"></label>
+        <label><span data-i18n="form.goal"></span><textarea name="goal" required maxlength="300" rows="2" data-i18n-ph="form.goalPh"></textarea></label>
+        <label><span data-i18n="form.deadline"></span><input name="deadline" type="date"></label>
+        <label><span data-i18n="form.prefs"></span><textarea name="preferences" maxlength="300" rows="2" data-i18n-ph="form.prefsPh"></textarea></label>
+        <fieldset class="theme-pick"><legend data-i18n="form.theme"></legend><div id="theme-options"></div></fieldset>
+        <div class="btn-row end">
+          <button type="button" class="btn btn-secondary" id="form-cancel" data-i18n="form.cancel"></button>
+          <button type="submit" class="btn" data-i18n="form.save"></button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <footer class="footer" data-i18n="footer"></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/lobby.js"></script>
+</body>
+</html>

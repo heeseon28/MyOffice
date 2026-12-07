@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Office · MyOffice</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏢</text></svg>">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="/">🏢 MyOffice</a>
+    <nav>
+      <a href="/" data-i18n="nav.home">홈</a>
+      <a href="/lobby" data-i18n="nav.lobby">로비</a>
+      <a href="/about" data-i18n="nav.guide">가이드</a>
+      <button id="lang-toggle" class="lang-btn" type="button">EN</button>
+    </nav>
+  </header>
+  <main class="office-page">
+    <div class="win hud" id="hud">
+      <a class="btn btn-small btn-secondary" href="/lobby" data-i18n="office.back"></a>
+      <h1 class="pixel-title" id="office-name"></h1>
+      <span class="badge" id="dday"></span>
+      <div class="hud-progress">
+        <span data-i18n="office.progress"></span>
+        <div class="bar"><div class="bar-fill" id="hud-bar"></div></div>
+        <span id="hud-pct">0%</span>
+      </div>
+    </div>
+    <div class="office-layout" id="office-layout">
+      <section class="scene" id="scene">
+        <div class="scene-window"><span class="cloud"></span></div>
+        <button class="obj obj-whiteboard" data-tab="whiteboard" type="button"><span class="obj-svg" data-sprite="whiteboard"></span><span class="obj-label" data-i18n="tab.whiteboard"></span></button>
+        <button class="obj obj-cabinet" data-tab="cabinet" type="button"><span class="obj-svg" data-sprite="cabinet"></span><span class="obj-label" data-i18n="tab.cabinet"></span></button>
+        <button class="obj obj-desk" data-tab="memo" type="button"><span class="obj-svg" data-sprite="desk"></span><span class="obj-label" data-i18n="tab.memo"></span></button>
+        <button class="obj obj-advisor" data-tab="advisor" type="button">
+          <span class="bubble" data-i18n="office.bubble"></span>
+          <span class="obj-svg bounce" id="advisor-svg"></span>
+          <span class="obj-label" id="advisor-name"></span>
+        </button>
+      </section>
+      <section class="win panel">
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" data-tab="advisor" data-i18n="tab.advisor"></button>
+          <button type="button" role="tab" data-tab="memo" data-i18n="tab.memo"></button>
+          <button type="button" role="tab" data-tab="whiteboard" data-i18n="tab.whiteboard"></button>
+          <button type="button" role="tab" data-tab="cabinet" data-i18n="tab.cabinet"></button>
+        </div>
+        <div class="win-body panel-body" id="panel-body" role="tabpanel"></div>
+      </section>
+    </div>
+    <div class="win not-found" id="not-found" hidden>
+      <p class="win-body" data-i18n="office.notFound"></p>
+      <p class="win-body"><a class="btn" href="/lobby" data-i18n="office.notFoundLink"></a></p>
+    </div>
+  </main>
+  <footer class="footer" data-i18n="footer"></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/office.js"></script>
+</body>
+</html>

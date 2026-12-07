@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guide · MyOffice</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏢</text></svg>">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="/">🏢 MyOffice</a>
+    <nav>
+      <a href="/" data-i18n="nav.home">홈</a>
+      <a href="/lobby" data-i18n="nav.lobby">로비</a>
+      <a href="/about" data-i18n="nav.guide">가이드</a>
+      <button id="lang-toggle" class="lang-btn" type="button">EN</button>
+    </nav>
+  </header>
+  <main class="about">
+    <div class="page-head">
+      <h1 class="pixel-title" data-i18n="about.title"></h1>
+      <p data-i18n="about.intro"></p>
+    </div>
+    <section class="win">
+      <h2 class="win-title" data-i18n="about.how.title"></h2>
+      <ol class="win-body list">
+        <li data-i18n="about.how.1"></li><li data-i18n="about.how.2"></li>
+        <li data-i18n="about.how.3"></li><li data-i18n="about.how.4"></li>
+      </ol>
+    </section>
+    <section class="win">
+      <h2 class="win-title" data-i18n="about.tips.title"></h2>
+      <ul class="win-body list">
+        <li data-i18n="about.tips.1"></li><li data-i18n="about.tips.2"></li><li data-i18n="about.tips.3"></li>
+      </ul>
+    </section>
+    <section class="win">
+      <h2 class="win-title" data-i18n="about.faq.title"></h2>
+      <div class="win-body faq">
+        <details><summary data-i18n="about.faq.q1"></summary><p data-i18n="about.faq.a1"></p></details>
+        <details><summary data-i18n="about.faq.q2"></summary><p data-i18n="about.faq.a2"></p></details>
+        <details><summary data-i18n="about.faq.q3"></summary><p data-i18n="about.faq.a3"></p></details>
+      </div>
+    </section>
+    <section class="win">
+      <h2 class="win-title" data-i18n="about.credits.title"></h2>
+      <p class="win-body" data-i18n="about.credits.body"></p>
+    </section>
+  </main>
+  <footer class="footer" data-i18n="footer"></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/about.js"></script>
+</body>
+</html>

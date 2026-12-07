@@ -1,0 +1,110 @@
+// Vercel Serverless Function: POST /api/ai
+// Builds a system prompt from the office context and calls Groq (gpt-oss).
+// The API key stays on the server (GROQ_API_KEY environment variable).
+
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const MAX_MESSAGES = 12;
+const MAX_MSG_CHARS = 2000;
+
+const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+const strList = (v, max = 20) => (Array.isArray(v) ? v.slice(0, max).map((x) => str(x, 600)).filter(Boolean) : []);
+
+// Input comes from the browser, so never trust its shape or size.
+export function validate(body) {
+  if (!body || typeof body !== 'object') throw new Error('Invalid JSON body');
+  const o = body.office && typeof body.office === 'object' ? body.office : {};
+  const office = {
+    name: str(o.name, 60),
+    advisor: str(o.advisor, 40) || 'Advisor',
+    goal: str(o.goal, 400),
+    deadline: /^\d{4}-\d{2}-\d{2}$/.test(o.deadline) ? o.deadline : '',
+    preferences: str(o.preferences, 400),
+    todos: Array.isArray(o.todos)
+      ? o.todos.slice(0, 30).map((x) => ({ text: str(x?.text, 200), done: x?.done === true })).filter((x) => x.text)
+      : [],
+    whiteboard: strList(o.whiteboard, 10),
+    cabinet: strList(o.cabinet, 20),
+  };
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);
+
+  if (!Array.isArray(body.messages) || body.messages.length === 0) throw new Error('messages is required');
+  const messages = body.messages
+    .slice(-MAX_MESSAGES)
+    .filter((m) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+    .map((m) => ({ role: m.role, content: m.content.slice(0, MAX_MSG_CHARS) }));
+  if (messages.at(-1)?.role !== 'user') throw new Error('The last message must be from the user');
+  return { office, today, messages };
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const utcDate = (ymd) => new Date(`${ymd}T00:00:00Z`);
+
+// The model guesses weekdays and languages badly, so compute them here and state them as facts.
+export const replyLanguage = (text) => (/[\uac00-\ud7a3]/.test(text) ? 'Korean' : 'English');
+
+// The chat shows plain text, and the model sometimes uses markdown anyway: drop bold/heading marks, turn "* " bullets into "• ".
+export const toPlainText = (text) =>
+  text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^(\s*)[*-] /gm, '$1• ').replace(/^#{1,6}\s+/gm, '');
+
+export function buildSystemPrompt(office, today, language = 'English') {
+  const daysLeft = office.deadline ? Math.round((utcDate(office.deadline) - utcDate(today)) / 864e5) : null;
+  const lines = [
+    `You are "${office.advisor}", a friendly advisor character in the user's personal pixel office "${office.name}" in the MyOffice app.`,
+    '',
+    'OFFICE CONTEXT',
+    `- Today: ${today} (${WEEKDAYS[utcDate(today).getUTCDay()]})`,
+    `- Goal: ${office.goal || '(not set)'}`,
+    `- Deadline: ${office.deadline ? `${office.deadline} (${WEEKDAYS[utcDate(office.deadline).getUTCDay()]}, ${daysLeft} days from today)` : '(none)'}`,
+    `- User preferences and context: ${office.preferences || '(none)'}`,
+    `- Desk memo tasks: ${office.todos.length ? office.todos.map((x) => `[${x.done ? 'x' : ' '}] ${x.text}`).join('; ') : '(none)'}`,
+    `- Whiteboard plans: ${office.whiteboard.length ? office.whiteboard.join(' | ') : '(none)'}`,
+    `- Cabinet notes: ${office.cabinet.length ? office.cabinet.join(' | ') : '(none)'}`,
+    '',
+    'RULES',
+    `- The user's latest message is in ${language}. Reply ONLY in ${language}, even if the context above is in another language.`,
+    '- Tailor every answer to the goal, deadline, tasks, and notes above. Follow the user preferences, including answer length and level.',
+    '- Be concrete and actionable. For plans, use a short numbered list with days or steps.',
+    '- Use the dates and weekdays given above exactly; do not compute weekdays yourself.',
+    '- Stay in character as a supportive mentor, but keep role-play light.',
+    '- Use plain text only: no markdown tables, headings, or bold markers.',
+    '- If important information is missing, ask one short clarifying question.',
+  ];
+  return lines.join('\n');
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  const key = process.env.GROQ_API_KEY;
+  if (!key) return res.status(500).json({ error: 'Server is missing GROQ_API_KEY' });
+
+  let input;
+  try {
+    input = validate(typeof req.body === 'string' ? JSON.parse(req.body) : req.body);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+
+  try {
+    const upstream = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
+        messages: [{ role: 'system', content: buildSystemPrompt(input.office, input.today, replyLanguage(input.messages.at(-1).content)) }, ...input.messages],
+        temperature: 0.6,
+        max_tokens: 2048,
+      }),
+    });
+    if (!upstream.ok) {
+      console.error('Groq error', upstream.status, await upstream.text().catch(() => ''));
+      return res.status(upstream.status === 429 ? 429 : 502).json({ error: 'AI provider error' });
+    }
+    const data = await upstream.json();
+    const reply = toPlainText(data.choices?.[0]?.message?.content ?? '').trim();
+    if (!reply) return res.status(502).json({ error: 'Empty AI reply' });
+    return res.status(200).json({ reply });
+  } catch (err) {
+    console.error('AI request failed', err);
+    return res.status(502).json({ error: 'AI request failed' });
+  }
+}
