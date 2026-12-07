@@ -42,9 +42,9 @@ const utcDate = (ymd) => new Date(`${ymd}T00:00:00Z`);
 // The model guesses weekdays and languages badly, so compute them here and state them as facts.
 export const replyLanguage = (text) => (/[\uac00-\ud7a3]/.test(text) ? 'Korean' : 'English');
 
-// The chat shows plain text, and the model sometimes uses markdown anyway: drop bold/heading marks, turn "* " bullets into "• ".
+// The chat shows plain text, and the model sometimes uses markdown anyway: drop bold/heading/code-fence marks, turn "* " bullets into "• ".
 export const toPlainText = (text) =>
-  text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^(\s*)[*-] /gm, '$1• ').replace(/^#{1,6}\s+/gm, '');
+  text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^(\s*)[*-] /gm, '$1• ').replace(/^#{1,6}\s+/gm, '').replace(/^\s*```\w*\s*$\n?/gm, '');
 
 export function buildSystemPrompt(office, today, language = 'English') {
   const daysLeft = office.deadline ? Math.round((utcDate(office.deadline) - utcDate(today)) / 864e5) : null;

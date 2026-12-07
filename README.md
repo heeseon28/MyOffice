@@ -3,7 +3,8 @@
 **One pixel office for every goal, each with an AI advisor that remembers your context.**
 목표마다 하나씩, 맥락을 기억하는 AI 조언자가 있는 나만의 픽셀 사무실.
 
-- **Live demo**: _(Vercel URL — add after deployment)_
+- **Live demo**: https://myoffice-sand.vercel.app
+- **Repository**: https://github.com/heeseon28/MyOffice
 - Introduction to AI Programming · 2026 Fall · Assignment 3
 
 ## Overview

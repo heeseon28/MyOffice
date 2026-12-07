@@ -13,6 +13,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; } /* class display rules must not override the hidden attribute */
 
 body {
   margin: 0;
