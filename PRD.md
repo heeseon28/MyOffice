@@ -97,8 +97,14 @@ University students often work on several things at the same time: a team projec
 | F7 | Language toggle | Switch all interface text between Korean and English; the choice is remembered | **Must-have** |
 | F8 | Whiteboard | Pin AI answers as plans; show the deadline as a D-day counter | Should-have |
 | F9 | Cabinet | Save notes and links; saved notes are included in the AI's context | Should-have |
-| F10 | Character movement | Move a character around the office with arrow keys or taps | Nice-to-have |
-| F11 | Office decoration | Change theme colors and furniture | Nice-to-have |
+| F10 | Character movement | Your character walks to the clicked object along the shortest path around the furniture (A* search) | Nice-to-have |
+| F11 | Office decoration | Change theme colors; a new advisor's look is generated from the office name (hash) | Nice-to-have |
+| F12 | Smart note retrieval | Only the cabinet notes most similar to the question are sent to the AI (TF-IDF + cosine similarity) | Should-have |
+| F13 | Task planning | Importance, due date, time estimate, and dependencies per task (quick-add syntax); "Next task" from a priority queue; dependency-aware order (topological sort) | Should-have |
+| F14 | Finish forecast | Predicts the finish date from past progress (linear regression) and compares it with the deadline | Should-have |
+| F15 | Today's plan | Fills the user's free time today, earliest deadline first (EDF scheduling) | Should-have |
+| F16 | Advisor states, cache, undo | Advisor reacts through a finite state machine; repeated questions come from an LRU cache with retry and backoff; deletes can be undone | Nice-to-have |
+| F17 | Engine Room page | Shows every algorithm above running live on an office's data, with the course it comes from | Should-have |
 
 **Sample offices**
 
@@ -117,6 +123,7 @@ University students often work on several things at the same time: a team projec
 | **Home** | `/` | Service introduction, how it works in 3 steps, "Try a sample office" and "Go to Lobby" buttons |
 | **Lobby** | `/lobby` | Building view with one door per office, "New Office" form, edit/delete options |
 | **Office** | `/office?id=...` | Pixel office scene; panels for the AI advisor, desk memo, whiteboard, and cabinet |
+| **Engine Room** | `/engine` | Live demos of the algorithms inside MyOffice (retrieval, regression, heap, topological sort, EDF, FSM, LRU cache, A*, hash) |
 | **Guide** | `/about` | How to use MyOffice, tips for writing good preferences, FAQ |
 
 A **KO / EN language toggle** is in the top bar on every page.
@@ -147,6 +154,7 @@ Office: click Advisor → chat → "Pin to whiteboard" → add tasks to Desk Mem
 **Data model** (stored in `localStorage` as JSON)
 
 - `offices`: list of `{ id, name, goal, deadline, preferences, theme, advisor, todos[], whiteboard[], cabinet[], chat[] }`
+- `todos[]`: `{ id, text, done, doneAt, importance, due, est, deps[] }`
 - `lang`: `"ko"` or `"en"`
 
 **How the AI uses context**
@@ -160,6 +168,22 @@ Office: click Advisor → chat → "Pin to whiteboard" → add tasks to Desk Mem
 - The Groq API key is stored only in Vercel environment variables and never included in frontend code or GitHub.
 - The free API has rate limits. If an AI call fails, the panel shows a message and a **retry button**.
 - All non-AI features (offices, memo, whiteboard, cabinet) work even when the AI is unavailable.
+
+**Algorithms inside the app** (all hand-written in `js/engine/`, no libraries)
+
+| Concept | Where it is used |
+|---|---|
+| TF-IDF + cosine similarity (k-nearest neighbors) | Picks the 3 cabinet notes most relevant to each question for the AI prompt |
+| Least-squares linear regression | Forecasts the finish date from completed tasks |
+| Binary heap (priority queue) | "Next task": score = importance × urgency |
+| Topological sort (Kahn's algorithm) | Task order that respects dependencies; detects cycles |
+| EDF scheduling | Today's plan on the whiteboard |
+| Finite state machine | Advisor states (idle, thinking, talking, celebrate, error) |
+| LRU cache, exponential backoff | Reuses identical AI answers; retries failed calls |
+| A* search | Character walks around furniture |
+| FNV-1a hash | Stable advisor look from the office name |
+
+The AI prompt also includes the app's recommended task order and forecast, so the advice matches the planner.
 
 **Known limitations**
 

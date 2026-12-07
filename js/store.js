@@ -12,7 +12,10 @@ export const THEMES = {
 export function load() {
   try {
     const data = JSON.parse(localStorage.getItem(KEY));
-    if (Array.isArray(data)) return data;
+    if (Array.isArray(data)) {
+      data.forEach((o) => (o.todos = normalizeTodos(o.todos ?? [])));
+      return data;
+    }
   } catch {
     // corrupted storage: fall through and re-seed samples
   }
@@ -20,6 +23,9 @@ export function load() {
   save(samples);
   return samples;
 }
+
+// Older saved tasks only have { text, done }: fill in the planning fields with defaults.
+export const normalizeTodos = (todos) => todos.map((x) => ({ id: uid(), importance: 2, est: 30, deps: [], ...x }));
 
 export const save = (offices) => localStorage.setItem(KEY, JSON.stringify(offices));
 

@@ -5,7 +5,17 @@ const addDays = (n) => {
   return d.toLocaleDateString('en-CA'); // YYYY-MM-DD
 };
 
-const todo = (ko, en, done = false) => ({ text: { ko, en }, done });
+// opts: done (days ago it was finished), due (days from now), imp (1-3), est (minutes), deps (task ids)
+const todo = (id, ko, en, { done, due, imp = 2, est = 30, deps = [] } = {}) => ({
+  id,
+  text: { ko, en },
+  done: done !== undefined,
+  ...(done !== undefined && { doneAt: addDays(-done) }),
+  ...(due !== undefined && { due: addDays(due) }),
+  importance: imp,
+  est,
+  deps,
+});
 
 export function buildSamples() {
   return [
@@ -21,14 +31,20 @@ export function buildSamples() {
         en: 'I am in charge of research. Keep meetings short and roles clear.',
       },
       todos: [
-        todo('최근 3년 소비자물가지수(CPI) 자료 찾기', 'Find CPI data for the last 3 years', true),
-        todo('기준금리 변화 그래프 만들기', 'Make a chart of policy rate changes'),
-        todo('발표 슬라이드 목차 초안 공유하기', 'Share a draft outline of the slides'),
+        todo('e1', '최근 3년 소비자물가지수(CPI) 자료 찾기', 'Find CPI data for the last 3 years', { done: 6, imp: 3, est: 60 }),
+        todo('e2', '한국은행 기준금리 자료 모으기', 'Collect Bank of Korea policy rate data', { done: 4, imp: 3, est: 40 }),
+        todo('e3', '기준금리 변화 그래프 만들기', 'Make a chart of policy rate changes', { due: 2, imp: 3, est: 60, deps: ['e2'] }),
+        todo('e4', '발표 슬라이드 목차 초안 공유하기', 'Share a draft outline of the slides', { due: 1, imp: 2, est: 30 }),
+        todo('e5', '민준에게 자료 요약본 전달', 'Send a research summary to Minjun', { due: 4, imp: 2, est: 45, deps: ['e1', 'e3'] }),
+        todo('e6', '예상 질문 답변 준비', 'Prepare answers for expected questions', { due: 8, imp: 1, est: 30, deps: ['e5'] }),
       ],
       whiteboard: [{ ko: '목요일 저녁 7시 팀 회의 (온라인)', en: 'Team meeting Thursday 7 PM (online)' }],
       cabinet: [
         { ko: '역할: 나-자료 조사 / 민준-슬라이드 / 서연-발표', en: 'Roles: me - research / Minjun - slides / Seoyeon - presenting' },
         { ko: '발표 시간 10분, 질의응답 5분', en: '10-minute talk, 5-minute Q&A' },
+        { ko: '자료 출처: 한국은행 경제통계시스템(ECOS), 통계청 KOSIS', en: 'Data sources: Bank of Korea ECOS, Statistics Korea KOSIS' },
+        { ko: '슬라이드 디자인: 파란 계열, 그래프는 한 장에 하나', en: 'Slide design: blue tones, one chart per slide' },
+        { ko: '리허설: 발표 전날 저녁 9시 온라인', en: 'Rehearsal: the night before the talk, 9 PM online' },
       ],
       chat: [
         {
@@ -55,14 +71,19 @@ export function buildSamples() {
         en: 'Morning person. Keep answers short. Python beginner, so simple explanations please.',
       },
       todos: [
-        todo('공개 배터리 데이터셋 다운로드', 'Download a public battery dataset', true),
-        todo('데이터 전처리 코드 작성', 'Write data preprocessing code'),
-        todo('랩 미팅 발표 자료 준비', 'Prepare slides for the lab meeting'),
+        todo('l1', '공개 배터리 데이터셋 다운로드', 'Download a public battery dataset', { done: 10, imp: 3, est: 30 }),
+        todo('l2', '데이터 구조 살펴보기 (EDA)', 'Explore the data (EDA)', { done: 5, imp: 2, est: 60, deps: ['l1'] }),
+        todo('l3', '데이터 전처리 코드 작성', 'Write data preprocessing code', { due: 5, imp: 3, est: 90, deps: ['l2'] }),
+        todo('l4', '기준 모델(선형 회귀) 학습', 'Train a baseline model (linear regression)', { due: 14, imp: 3, est: 120, deps: ['l3'] }),
+        todo('l5', '랩 미팅 발표 자료 준비', 'Prepare slides for the lab meeting', { due: 1, imp: 2, est: 40 }),
       ],
       whiteboard: [],
       cabinet: [
         { ko: '매주 화요일 오전 10시 랩 미팅', en: 'Lab meeting every Tuesday at 10 AM' },
         { ko: '서버 사용 전 공용 캘린더에 예약하기', en: 'Book the shared calendar before using the server' },
+        { ko: '파이썬 환경: conda 환경 battery, Python 3.11', en: 'Python setup: conda env "battery", Python 3.11' },
+        { ko: '데이터셋: NASA 배터리 노화 데이터 (B0005~B0018)', en: 'Dataset: NASA battery aging data (B0005-B0018)' },
+        { ko: '교수님 피드백: 그래프 축 단위 꼭 표기', en: 'Professor feedback: always label axis units on charts' },
       ],
       chat: [
         {
@@ -86,12 +107,19 @@ export function buildSamples() {
         en: 'Pomodoro (25 min study / 5 min break). Problem-solving over theory. I focus best at night.',
       },
       todos: [
-        todo('선형대수 3~5장 요약', 'Summarize Linear Algebra chapters 3-5'),
-        todo('일반물리 기출문제 1회 풀기', 'Solve one past General Physics exam'),
-        todo('오답 노트 정리', 'Organize the wrong-answer notebook'),
+        todo('s1', '선형대수 3~5장 요약', 'Summarize Linear Algebra chapters 3-5', { done: 3, imp: 3, est: 90 }),
+        todo('s2', '선형대수 연습문제 20개', 'Solve 20 Linear Algebra exercises', { done: 1, imp: 3, est: 75, deps: ['s1'] }),
+        todo('s3', '일반물리 기출문제 1회 풀기', 'Solve one past General Physics exam', { due: 10, imp: 3, est: 120 }),
+        todo('s4', '오답 노트 정리', 'Organize the wrong-answer notebook', { due: 12, imp: 2, est: 45, deps: ['s2', 's3'] }),
+        todo('s5', '선형대수 6장 요약', 'Summarize Linear Algebra chapter 6', { due: 8, imp: 2, est: 60, deps: ['s1'] }),
       ],
       whiteboard: [],
-      cabinet: [{ ko: '선형대수 시험: 12월 22일 / 일반물리: 12월 24일', en: 'Linear Algebra exam: Dec 22 / Physics: Dec 24' }],
+      cabinet: [
+        { ko: '선형대수 시험: 12월 22일 / 일반물리: 12월 24일', en: 'Linear Algebra exam: Dec 22 / Physics: Dec 24' },
+        { ko: '선형대수 시험 범위: 1~6장, 고유값이 중요', en: 'Linear Algebra exam covers chapters 1-6; eigenvalues matter most' },
+        { ko: '스터디 그룹: 목요일 밤 10시 도서관', en: 'Study group: Thursday 10 PM at the library' },
+        { ko: '물리 공식 정리는 캐비닛 파일 2번', en: 'Physics formula sheet is in cabinet file #2' },
+      ],
       chat: [
         {
           role: 'assistant',

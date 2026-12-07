@@ -25,6 +25,28 @@ MyOffice gives each goal its own **office**. An office stores its goal, deadline
 | Cabinet | Notes and links that are also sent to the AI as context |
 | Sample offices | Economics Team, Research Lab, Study Room, ready to try without typing |
 | KO / EN | The whole interface switches between Korean and English |
+| Engine Room | A page that runs every algorithm below live on the selected office's data |
+
+## Under the hood: computer science inside MyOffice
+
+Each concept does a real job in the app (code in `js/engine/`, pure functions tested by `npm test`).
+
+| Feature | Concept | Course | Code |
+|---|---|---|---|
+| Only the cabinet notes closest to your question are sent to the AI (RAG) | TF-IDF + cosine similarity, k-nearest neighbors; Hangul bigrams so Korean particles still match | Machine Learning | `tfidf.js` |
+| Forecast finish date and "N days late/early" on the whiteboard | Least-squares linear regression on (day, tasks finished) | Machine Learning | `regression.js` |
+| "Next task" on the desk memo | Binary-heap priority queue, score = importance × urgency | Data Structures | `heap.js`, `tasks.js` |
+| Task order that respects "after #2" dependencies, with cycle detection | Topological sort (Kahn's algorithm, BFS) with the heap as its queue | Discrete Math (graphs) | `graph.js` |
+| Today's plan that fills your free minutes | EDF (Earliest Deadline First) scheduling | Computer Organization (processes) | `tasks.js` |
+| Advisor mood: idle / thinking / talking / celebrate / error | Finite state machine with a transition table | Discrete Math (FSM) | `fsm.js` |
+| Repeated questions answered instantly; failed calls retried | LRU cache; exponential backoff with jitter | Computer Organization (caching, TCP) | `net.js` |
+| Your character walks around the furniture to the object you click | A* search with the Manhattan heuristic | Artificial Intelligence | `astar.js` |
+| New advisor's hair color picked from the office name | FNV-1a hash + modulo | Discrete Math (number theory) | `hash.js` |
+| Undo a delete (button or Ctrl/⌘+Z) | Stack | Data Structures | `office.js` |
+
+The AI also receives the app's own analysis (recommended task order and forecast), so its advice matches what the planner computed.
+
+**Quick-add syntax** on the desk memo: `Make slides !3 @12-10 ~45m #2` means importance 3, due Dec 10, about 45 minutes, after task #2.
 
 ## Tech stack
 
@@ -37,14 +59,15 @@ MyOffice gives each goal its own **office**. An office stores its goal, deadline
 ## Project structure
 
 ```
-index.html  lobby.html  office.html  about.html   # pages
+index.html  lobby.html  office.html  engine.html  about.html   # pages
 css/style.css                                    # all styles
 js/i18n.js       # Korean/English text
 js/common.js     # shared page setup (language toggle, nav, helpers)
 js/store.js      # localStorage, progress, D-day
 js/samples.js    # three sample offices
 js/sprites.js    # pixel art
-js/home.js  js/lobby.js  js/office.js  js/about.js   # page scripts
+js/engine/       # algorithms: tfidf, regression, heap, graph, tasks, fsm, net, astar, hash
+js/home.js  js/lobby.js  js/office.js  js/engine-page.js  js/about.js   # page scripts
 api/ai.js        # serverless function: validates input, builds the prompt, calls Groq
 tests/check.mjs  # self-checks
 ```

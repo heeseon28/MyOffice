@@ -14,6 +14,7 @@
     <nav>
       <a href="/" data-i18n="nav.home">홈</a>
       <a href="/lobby" data-i18n="nav.lobby">로비</a>
+      <a href="/engine" data-i18n="nav.engine">엔진실</a>
       <a href="/about" data-i18n="nav.guide">가이드</a>
       <button id="lang-toggle" class="lang-btn" type="button">EN</button>
     </nav>
@@ -32,11 +33,12 @@
     <div class="office-layout" id="office-layout">
       <section class="scene" id="scene">
         <div class="scene-window"><span class="cloud"></span></div>
+        <span class="walker" id="walker" aria-hidden="true"><span class="obj-svg"></span></span>
         <button class="obj obj-whiteboard" data-tab="whiteboard" type="button"><span class="obj-svg" data-sprite="whiteboard"></span><span class="obj-label" data-i18n="tab.whiteboard"></span></button>
         <button class="obj obj-cabinet" data-tab="cabinet" type="button"><span class="obj-svg" data-sprite="cabinet"></span><span class="obj-label" data-i18n="tab.cabinet"></span></button>
         <button class="obj obj-desk" data-tab="memo" type="button"><span class="obj-svg" data-sprite="desk"></span><span class="obj-label" data-i18n="tab.memo"></span></button>
         <button class="obj obj-advisor" data-tab="advisor" type="button">
-          <span class="bubble" data-i18n="office.bubble"></span>
+          <span class="bubble" id="bubble"></span>
           <span class="obj-svg bounce" id="advisor-svg"></span>
           <span class="obj-label" id="advisor-name"></span>
         </button>

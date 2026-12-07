@@ -1,3 +1,5 @@
+import { fnv1a } from './engine/hash.js';
+
 // Pixel art drawn in code: each sprite is a grid of characters, each character maps to a color.
 const BASE = {
   k: '#3b2a20', // outline
@@ -118,3 +120,20 @@ export function pixelSVG(rows, palette = {}) {
 export const advisorSVG = (hair, outfit) => pixelSVG(SPRITES.advisor, { h: hair, c: outfit });
 export const doorSVG = (color, dark) => pixelSVG(SPRITES.door, { d: color, D: dark });
 export const propSVG = (name) => pixelSVG(SPRITES[name]);
+
+// New advisors get a hair color from a hash of the office name: stable, and spread over the palette.
+const HAIRS = ['#2b2b2b', '#6b3e26', '#d4a017', '#a0522d', '#c0392b', '#5d6d7e', '#e67e22', '#8e44ad'];
+export const hairFor = (name) => HAIRS[fnv1a(name) % HAIRS.length];
+
+// Walkable floor of the office scene, 16 x 5 tiles ('#' = furniture). Spots are where you stand to use an object.
+export const FLOOR = {
+  grid: [
+    '................',
+    '................',
+    '##..............',
+    '##..######.###..',
+    '##..######.###..',
+  ],
+  start: [14, 4],
+  spots: { whiteboard: [3, 0], cabinet: [2, 3], memo: [7, 2], advisor: [10, 4] },
+};

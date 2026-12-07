@@ -1,33 +1,129 @@
 import { initPage, el, toast, ddayText } from './common.js';
 import { t, tx } from './i18n.js';
-import { load, save, progress, THEMES } from './store.js';
-import { advisorSVG, propSVG } from './sprites.js';
+import { load, save, uid, progress, THEMES } from './store.js';
+import { advisorSVG, propSVG, FLOOR } from './sprites.js';
+import { rank } from './engine/tfidf.js';
+import { forecast, dayNum } from './engine/regression.js';
+import { transition } from './engine/fsm.js';
+import { LRUCache, withRetry } from './engine/net.js';
+import { astar } from './engine/astar.js';
+import { planOrder, parseTask, packDay, hhmm } from './engine/tasks.js';
 
 const id = new URLSearchParams(location.search).get('id');
 const offices = load();
 const office = offices.find((o) => o.id === id);
 const body = document.getElementById('panel-body');
+const today = () => new Date().toLocaleDateString('en-CA');
+
+const TOP_NOTES = 3; // cabinet notes sent to the AI per question
+const cache = new LRUCache(20);
+const undoStack = [];
 
 let tab = 'advisor';
-let pending = false;
+let mood = 'idle'; // advisor FSM state
+let moodTimer;
 let lastError = null; // i18n key of the last AI error, if any
+let draft = ''; // unsent chat text, kept across re-renders
+let freeMin = 120;
+let startAt = null; // today's plan start, minutes after midnight; null = now rounded up to :00/:30
 
 function persist() {
   save(offices);
   renderHud();
 }
 
-// Plain-text office context sent to the AI with every question.
-function context() {
+// ---------- Advisor state machine ----------
+function paintMood() {
+  document.querySelector('.obj-advisor').dataset.state = mood;
+  document.getElementById('bubble').textContent = t(`fsm.${mood}`);
+}
+
+function send(event) {
+  mood = transition(mood, event);
+  paintMood();
+  clearTimeout(moodTimer);
+  if (mood === 'talking' || mood === 'celebrate') moodTimer = setTimeout(() => send('DONE'), 3500);
+}
+
+// ---------- Undo (a stack of restore functions) ----------
+function removeWithUndo(list, i) {
+  const [item] = list.splice(i, 1);
+  undoStack.push(() => list.splice(Math.min(i, list.length), 0, item));
+  persist();
+  renderPanel();
+  toast(t('undo.deleted'), { label: t('undo.undo'), onClick: undo });
+}
+
+function undo() {
+  const restore = undoStack.pop();
+  if (!restore) return;
+  restore();
+  persist();
+  renderPanel();
+  toast(t('undo.restored'));
+}
+
+// ---------- Walking character (A*) ----------
+const COLS = FLOOR.grid[0].length;
+const ROWS = FLOOR.grid.length;
+let pos = FLOOR.start;
+let walkRun = 0;
+
+function placeWalker([x, y]) {
+  const w = document.getElementById('walker');
+  w.style.left = `${((x + 0.5) * 100) / COLS}%`;
+  w.style.top = `${66 + ((y + 0.5) * 34) / ROWS}%`; // the floor is the bottom 34% of the scene
+}
+
+function walkTo(name) {
+  const goal = FLOOR.spots[name];
+  const path = goal && astar(FLOOR.grid, pos, goal).path;
+  if (!path) return;
+  const w = document.getElementById('walker');
+  const run = ++walkRun;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    pos = goal;
+    placeWalker(goal);
+    return;
+  }
+  w.classList.add('walking');
+  path.slice(1).forEach((p, i) =>
+    setTimeout(() => {
+      if (run !== walkRun) return; // a newer walk started
+      if (p[0] !== pos[0]) w.classList.toggle('flip', p[0] < pos[0]);
+      pos = p;
+      placeWalker(p);
+      if (i === path.length - 2) w.classList.remove('walking');
+    }, i * 120)
+  );
+}
+
+// ---------- Context sent to the AI ----------
+function context(question) {
+  const day = today();
+  const notes = office.cabinet.map(tx);
+  // Bilingual sample notes are searched in both languages, so an English question still finds a Korean-UI note.
+  const searchable = office.cabinet.map((n) => (n && typeof n === 'object' ? `${n.ko} ${n.en}` : n));
+  const plan = planOrder(office, day);
+  const fc = forecast(office.todos, day);
+  const insights = [
+    plan.order.length && `Recommended task order (dependencies first, then importance x urgency): ${plan.order.map((x) => tx(x.text)).join(' -> ')}`,
+    fc?.finish && `Finish forecast (linear regression on completed tasks): about ${fc.perDay.toFixed(2)} tasks per day, all done around ${fc.finish}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
   return {
     name: tx(office.name),
     advisor: tx(office.advisor.name),
     goal: tx(office.goal),
     deadline: office.deadline,
     preferences: tx(office.preferences),
-    todos: office.todos.map((x) => ({ text: tx(x.text), done: x.done })),
+    todos: office.todos.map((x) => ({ text: tx(x.text), done: x.done, due: x.due })),
     whiteboard: office.whiteboard.map(tx),
-    cabinet: office.cabinet.map(tx),
+    cabinet: rank(question, searchable) // only the notes closest to the question (TF-IDF + cosine KNN)
+      .slice(0, TOP_NOTES)
+      .map((r) => notes[r.index]),
+    insights,
   };
 }
 
@@ -36,6 +132,9 @@ function renderScene() {
   document.getElementById('scene').style.setProperty('--wall', theme.wall);
   document.querySelectorAll('[data-sprite]').forEach((s) => (s.innerHTML = propSVG(s.dataset.sprite)));
   document.getElementById('advisor-svg').innerHTML = advisorSVG(office.advisor.hair, theme.door);
+  document.querySelector('#walker .obj-svg').innerHTML = advisorSVG('#3b2a20', '#4caf50');
+  placeWalker(pos);
+  paintMood();
 }
 
 function renderHud() {
@@ -56,6 +155,7 @@ function renderPanel() {
 
 // ---------- Advisor (AI chat) ----------
 function renderAdvisor() {
+  const thinking = mood === 'thinking';
   const log = el('div', { className: 'chat-log' });
   office.chat.forEach((m) => {
     const bubble = el('div', { className: `msg ${m.role}` }, el('div', { textContent: tx(m.content) }));
@@ -75,7 +175,7 @@ function renderAdvisor() {
     }
     log.append(bubble);
   });
-  if (pending) log.append(el('div', { className: 'msg assistant typing', textContent: t('chat.thinking') }));
+  if (thinking) log.append(el('div', { className: 'msg assistant typing', textContent: t('chat.thinking') }));
   if (lastError) {
     log.append(
       el(
@@ -87,12 +187,14 @@ function renderAdvisor() {
     );
   }
 
-  const input = el('input', { name: 'q', placeholder: t('chat.placeholder'), maxLength: 1000, autocomplete: 'off' });
-  const form = el('form', { className: 'chat-form' }, input, el('button', { className: 'btn btn-small', textContent: t('chat.send'), disabled: pending }));
+  const input = el('input', { name: 'q', placeholder: t('chat.placeholder'), maxLength: 1000, autocomplete: 'off', value: draft });
+  input.oninput = () => (draft = input.value);
+  const form = el('form', { className: 'chat-form' }, input, el('button', { className: 'btn btn-small', textContent: t('chat.send'), disabled: thinking }));
   form.onsubmit = (e) => {
     e.preventDefault();
     const q = input.value.trim();
-    if (!q || pending) return;
+    if (!q || mood === 'thinking') return;
+    draft = '';
     office.chat.push({ role: 'user', content: q });
     persist();
     ask();
@@ -114,75 +216,163 @@ function renderAdvisor() {
 }
 
 async function ask() {
-  pending = true;
+  send('ASK');
   lastError = null;
   renderPanel();
+  const messages = office.chat.slice(-12).map((m) => ({ role: m.role, content: tx(m.content) }));
+  const payload = { office: context(messages.at(-1).content), today: today(), messages };
+  const key = JSON.stringify(payload);
   try {
-    const res = await fetch('/api/ai', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        office: context(),
-        today: new Date().toLocaleDateString('en-CA'),
-        messages: office.chat.slice(-12).map((m) => ({ role: m.role, content: tx(m.content) })),
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.reply) throw new Error(res.status === 429 ? 'err.rate' : 'err.ai');
-    office.chat.push({ role: 'assistant', content: data.reply });
+    let reply = cache.get(key);
+    if (reply) toast(t('chat.cached'));
+    else {
+      reply = await withRetry(
+        async () => {
+          const res = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.reply) return data.reply;
+          const err = new Error(res.status === 429 ? 'err.rate' : 'err.ai');
+          err.retry = res.status === 429 || res.status >= 502; // bad input or missing key will not fix itself
+          throw err;
+        },
+        { shouldRetry: (err) => err.retry !== false }
+      );
+      cache.set(key, reply);
+    }
+    office.chat.push({ role: 'assistant', content: reply });
     persist();
+    send('REPLY');
   } catch (err) {
     lastError = err.message === 'err.rate' ? 'err.rate' : 'err.ai';
+    send('FAIL');
   }
-  pending = false;
   if (tab === 'advisor') renderPanel();
 }
 
-// ---------- Desk memo (to-do + progress) ----------
+// ---------- Desk memo (to-do + progress + next task) ----------
 function renderMemo() {
+  const day = today();
+  const plan = planOrder(office, day);
+  const next = plan.order[0];
+  const rankOf = new Map(plan.order.map((x, i) => [x.id, i + 1]));
+  const numOf = new Map(office.todos.map((x, i) => [x.id, i + 1]));
+  const open = new Set(office.todos.filter((x) => !x.done).map((x) => x.id));
+
   const pct = progress(office);
   const bar = el('div', { className: 'bar big' }, el('div', { className: 'bar-fill' }));
   bar.firstChild.style.width = `${pct}%`;
+  body.append(el('div', { className: 'memo-progress' }, bar, el('strong', { textContent: `${pct}%` })));
+
+  if (next) body.append(el('div', { className: 'next-card' }, el('strong', { textContent: t('memo.next') }), el('span', { textContent: tx(next.text) })));
+  else if (office.todos.length && !open.size) body.append(el('div', { className: 'next-card', textContent: t('memo.allDone') }));
+  if (plan.cyclic.length) {
+    body.append(el('p', { className: 'warn', textContent: t('memo.cycle', { names: plan.cyclic.map((x) => tx(x.text)).join(', ') }) }));
+  }
+
   const list = el('ul', { className: 'todo-list' });
   office.todos.forEach((item, i) => {
+    const blocked = !item.done && item.deps.some((d) => open.has(d));
     const box = el('input', {
       type: 'checkbox',
       checked: item.done,
       onchange: () => {
         item.done = box.checked;
+        if (item.done) {
+          item.doneAt = day; // feeds the finish forecast
+          send('CHEER');
+        } else delete item.doneAt;
         persist();
         renderPanel();
       },
     });
+    const chips = [
+      rankOf.has(item.id) && { text: String(rankOf.get(item.id)), cls: 'chip rank', title: t('memo.rank', { n: rankOf.get(item.id) }) },
+      { text: '★'.repeat(item.importance) },
+      item.due && { text: `📅 ${item.due.slice(5)}` },
+      { text: `⏱ ${item.est}m` },
+      ...item.deps.filter((d) => numOf.has(d)).map((d) => ({ text: `↳ #${numOf.get(d)}` })),
+      blocked && { text: '🔒', title: t('memo.blocked') },
+    ]
+      .filter(Boolean)
+      .map((c) => el('span', { className: c.cls ?? 'chip', textContent: c.text, title: c.title ?? '' }));
     list.append(
       el(
         'li',
-        { className: item.done ? 'done' : '' },
-        el('label', {}, box, el('span', { textContent: tx(item.text) })),
-        el('button', {
-          type: 'button',
-          className: 'mini-btn subtle',
-          textContent: '✕',
-          ariaLabel: t('memo.delete'),
-          onclick: () => {
-            office.todos.splice(i, 1);
-            persist();
-            renderPanel();
-          },
-        })
+        { className: [item.done && 'done', item.id === next?.id && 'next'].filter(Boolean).join(' ') },
+        el('span', { className: 'num', textContent: `#${i + 1}` }),
+        el('label', {}, box, el('span', { className: 'todo-main' }, el('span', { className: 'todo-text', textContent: tx(item.text) }), el('span', { className: 'chips' }, ...chips))),
+        el('button', { type: 'button', className: 'mini-btn subtle', textContent: '✕', ariaLabel: t('memo.delete'), onclick: () => removeWithUndo(office.todos, i) })
       )
     );
   });
   if (!office.todos.length) list.append(el('li', { className: 'empty', textContent: t('memo.empty') }));
   body.append(
-    el('div', { className: 'memo-progress' }, bar, el('strong', { textContent: `${pct}%` })),
     list,
-    addForm('memo.placeholder', 'memo.add', (text) => office.todos.push({ text, done: false }))
+    addForm('memo.placeholder', 'memo.add', (text) => {
+      const task = parseTask(text, office.todos, today());
+      if (!task.text) return false;
+      office.todos.push({ id: uid(), done: false, ...task });
+    }),
+    el('p', { className: 'hint', textContent: t('memo.syntax') })
   );
 }
 
-// ---------- Whiteboard (pinned plans + D-day) ----------
+// ---------- Whiteboard (D-day, forecast, today's plan, pinned plans) ----------
+function forecastBox(day) {
+  if (!office.todos.some((x) => !x.done)) return '';
+  const fc = forecast(office.todos, day);
+  const box = el('div', { className: 'wb-box' }, el('strong', { textContent: t('wb.forecast') }));
+  if (!fc?.finish) {
+    box.append(el('p', { className: 'empty', textContent: t(fc?.line ? 'wb.fcStall' : 'wb.fcNeed') }));
+    return box;
+  }
+  box.append(el('p', { textContent: t('wb.fcDate', { date: fc.finish, pace: fc.perDay.toFixed(2) }) }));
+  if (office.deadline) {
+    const diff = dayNum(office.deadline) - dayNum(fc.finish);
+    const msg = diff > 0 ? t('wb.fcEarly', { n: diff }) : diff < 0 ? t('wb.fcLate', { n: -diff }) : t('wb.fcOnDay');
+    box.append(el('p', { className: diff < 0 ? 'late' : 'ok', textContent: msg }));
+  }
+  return box;
+}
+
+function scheduleBox(day) {
+  const now = new Date();
+  startAt ??= Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30;
+  const list = el('ol', { className: 'sched' });
+  const draw = () => {
+    const { blocks, later } = packDay(planOrder(office, day, 'edf').order, startAt, freeMin);
+    list.replaceChildren(
+      ...blocks.map((b) =>
+        el('li', {}, el('span', { className: 'time', textContent: `${hhmm(b.start)}–${hhmm(b.end)}` }), el('span', { textContent: `${tx(b.task.text)}${b.partial ? ` ${t('wb.partial')}` : ''}` }))
+      )
+    );
+    if (!blocks.length) list.append(el('li', { className: 'empty', textContent: t('wb.noTasks') }));
+    if (later.length) list.append(el('li', { className: 'empty', textContent: t('wb.later', { names: later.map((x) => tx(x.text)).join(', ') }) }));
+  };
+  const start = el('input', { type: 'time', value: hhmm(startAt), step: 900 });
+  start.onchange = () => {
+    const [h, m] = start.value.split(':').map(Number);
+    if (Number.isFinite(h) && Number.isFinite(m)) startAt = h * 60 + m;
+    draw();
+  };
+  const free = el('input', { type: 'number', value: freeMin, min: 15, max: 720, step: 15 });
+  free.onchange = () => {
+    freeMin = Math.min(Math.max(Number(free.value) || 0, 15), 720);
+    free.value = freeMin;
+    draw();
+  };
+  draw();
+  return el(
+    'div',
+    { className: 'wb-box' },
+    el('strong', { textContent: t('wb.schedule') }),
+    el('div', { className: 'sched-inputs' }, el('label', {}, t('wb.start'), start), el('label', {}, t('wb.free'), free)),
+    list
+  );
+}
+
 function renderWhiteboard() {
+  const day = today();
   const head = el(
     'div',
     { className: 'wb-head' },
@@ -196,24 +386,15 @@ function renderWhiteboard() {
         'div',
         { className: 'wb-note' },
         el('div', { textContent: tx(plan) }),
-        el('button', {
-          type: 'button',
-          className: 'mini-btn subtle',
-          textContent: '✕',
-          onclick: () => {
-            office.whiteboard.splice(i, 1);
-            persist();
-            renderPanel();
-          },
-        })
+        el('button', { type: 'button', className: 'mini-btn subtle', textContent: '✕', onclick: () => removeWithUndo(office.whiteboard, i) })
       )
     )
   );
   if (!office.whiteboard.length) list.append(el('p', { className: 'empty', textContent: t('wb.empty') }));
-  body.append(head, list);
+  body.append(head, forecastBox(day), scheduleBox(day), el('strong', { textContent: t('wb.plans') }), list);
 }
 
-// ---------- Cabinet (notes & links, also sent to the AI) ----------
+// ---------- Cabinet (notes & links; the closest ones are sent to the AI) ----------
 function renderCabinet() {
   const list = el('ul', { className: 'cab-list' });
   office.cabinet.forEach((note, i) => {
@@ -227,16 +408,7 @@ function renderCabinet() {
         {},
         el('span', { textContent: '📁 ' }),
         content,
-        el('button', {
-          type: 'button',
-          className: 'mini-btn subtle',
-          textContent: '✕',
-          onclick: () => {
-            office.cabinet.splice(i, 1);
-            persist();
-            renderPanel();
-          },
-        })
+        el('button', { type: 'button', className: 'mini-btn subtle', textContent: '✕', onclick: () => removeWithUndo(office.cabinet, i) })
       )
     );
   });
@@ -244,14 +416,14 @@ function renderCabinet() {
   body.append(list, addForm('cab.placeholder', 'cab.add', (text) => office.cabinet.push(text)));
 }
 
+// onAdd may return false to reject the input.
 function addForm(phKey, btnKey, onAdd) {
   const input = el('input', { placeholder: t(phKey), maxLength: 300 });
   const form = el('form', { className: 'add-form' }, input, el('button', { className: 'btn btn-small', textContent: t(btnKey) }));
   form.onsubmit = (e) => {
     e.preventDefault();
     const v = input.value.trim();
-    if (!v) return;
-    onAdd(v);
+    if (!v || onAdd(v) === false) return;
     persist();
     renderPanel();
   };
@@ -260,6 +432,7 @@ function addForm(phKey, btnKey, onAdd) {
 
 function openTab(name) {
   tab = name;
+  walkTo(name);
   renderPanel();
   // On narrow screens the panel is below the scene, so bring it into view.
   if (matchMedia('(max-width: 800px)').matches) body.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -272,9 +445,16 @@ if (!office) {
   document.getElementById('not-found').hidden = false;
 } else {
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.target.closest('input, textarea')) {
+      e.preventDefault();
+      undo();
+    }
+  });
   initPage(() => {
     renderHud();
     renderPanel();
+    paintMood();
   });
   renderScene();
   renderHud();

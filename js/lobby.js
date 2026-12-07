@@ -1,7 +1,7 @@
 import { initPage, el, ddayText } from './common.js';
 import { t, tx } from './i18n.js';
 import { load, save, uid, progress, THEMES } from './store.js';
-import { doorSVG } from './sprites.js';
+import { doorSVG, hairFor } from './sprites.js';
 
 const offices = load();
 const dialog = document.getElementById('office-dialog');
@@ -80,7 +80,7 @@ form.addEventListener('submit', (e) => {
     offices.push({
       id: uid(),
       ...fields,
-      advisor: { name: advisorName, hair: ['#2b2b2b', '#6b3e26', '#d4a017', '#a0522d'][offices.length % 4] },
+      advisor: { name: advisorName, hair: hairFor(fields.name) },
       todos: [],
       whiteboard: [],
       cabinet: [],

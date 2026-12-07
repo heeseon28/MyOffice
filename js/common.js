@@ -34,13 +34,23 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
-export function toast(msg) {
+// action: optional { label, onClick } shown as a button inside the toast (e.g. Undo).
+export function toast(msg, action) {
   const box = document.getElementById('toast');
   if (!box) return;
-  box.textContent = msg;
+  box.replaceChildren(msg);
+  if (action) {
+    const btn = el('button', { type: 'button', className: 'toast-btn', textContent: action.label });
+    btn.onclick = () => {
+      box.classList.remove('show');
+      action.onClick();
+    };
+    box.append(btn);
+  }
+  box.classList.toggle('actionable', Boolean(action));
   box.classList.add('show');
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => box.classList.remove('show'), 1800);
+  toast.timer = setTimeout(() => box.classList.remove('show'), action ? 4500 : 1800);
 }
 
 export function ddayText(deadline) {
