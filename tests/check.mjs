@@ -188,3 +188,14 @@ assert.equal(taskCharts([{ done: true }, { done: false, due: '2026-12-20' }, { d
 console.log('chart spec ok');
 assert.equal(parseTask('Zero ~0m', [], '2026-12-17').est, 1); // never a 0-minute block
 console.log('est floor ok');
+{
+  const mem = {};
+  globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => (mem[k] = v) };
+  mem['myoffice.offices.v1'] = JSON.stringify([null, { id: 'a', name: 'A', todos: 'bad', chat: [null, { role: 'user', content: 'hi' }] }]);
+  const { load } = await import('../js/store.js');
+  const got = load();
+  assert.equal(got.length, 1); // the bad entry is dropped, the good one survives
+  assert.deepEqual(got[0].todos, []);
+  assert.equal(got[0].chat.length, 1);
+  console.log('store repair ok');
+}

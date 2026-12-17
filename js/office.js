@@ -175,7 +175,10 @@ function renderHud() {
   const counts = { memo: office.todos.filter((x) => !x.done).length, cabinet: office.cabinet.length, whiteboard: office.whiteboard.length };
   document.querySelectorAll('.obj').forEach((o) => {
     o.ariaLabel = o.dataset.tab === 'advisor' ? `${tx(office.advisor.name)} · ${t('tab.advisor')}` : t(`tab.${o.dataset.tab}`);
-    if (o.dataset.tab in counts) o.dataset.count = counts[o.dataset.tab] || '';
+    if (o.dataset.tab in counts) {
+      o.dataset.count = counts[o.dataset.tab] || '';
+      o.title = t(`count.${o.dataset.tab}`, { n: counts[o.dataset.tab] }); // explains the red badge on hover
+    }
   });
 }
 
@@ -349,8 +352,14 @@ function taskRow(item, i, { day, next, numOf, openIds, rankOf }) {
     type: 'checkbox',
     checked: item.done,
     ariaLabel: tx(item.text),
-    disabled: !item.done && Boolean(openDep), // 🔒 means wait for the other task first
-    onchange: () => setDone(item, box.checked),
+    onchange: () => {
+      // 🔒 means finish the other task first: say so instead of silently ignoring the click
+      if (box.checked && openDep) {
+        box.checked = false;
+        return toast(t('memo.blocked', { n: numOf.get(openDep) }));
+      }
+      setDone(item, box.checked);
+    },
   });
   // Only what is unusual gets a chip: defaults (importance 2, 30 min) stay quiet.
   const soon = item.due && dayNum(item.due) - dayNum(day) <= 1;
@@ -450,9 +459,9 @@ function quickInsert() {
   return el(
     'div',
     { className: 'quick', title: t('memo.syntax') },
-    iconBtn('★', t('memo.qImp'), put('!3')),
-    iconBtn('📅', t('memo.qDue'), put(`@${tomorrow}`)),
-    iconBtn('⏱', t('memo.qEst'), put('~60m'))
+    iconBtn(`★ ${t('memo.qImpShort')}`, t('memo.qImp'), put('!3')),
+    iconBtn(`📅 ${t('memo.qDueShort')}`, t('memo.qDue'), put(`@${tomorrow}`)),
+    iconBtn(`⏱ ${t('memo.qEstShort')}`, t('memo.qEst'), put('~60m'))
   );
 }
 

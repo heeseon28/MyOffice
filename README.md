@@ -5,24 +5,27 @@
 
 - **Live demo**: https://myoffice-sand.vercel.app
 - **Repository**: https://github.com/heeseon28/MyOffice
+- **PRD and AI development report**: [PRD.pdf](PRD.pdf) (source: [PRD.md](PRD.md), report in section 10)
 - Introduction to AI Programming · 2026 Fall · Assignment 3
 
 ## Overview
 
 Students juggle several goals at once: team projects, research, and exams. General AI chatbots make you re-explain your situation every time, and their advice disappears into a long chat log.
 
-MyOffice gives each goal its own **office**. An office stores its goal, deadline, your preferences, and notes. The **AI advisor** in that office answers with that context, in the language you write in (Korean or English). Good advice can be pinned to the **whiteboard**, and tasks go on the **desk memo** with a progress bar.
+MyOffice gives each goal its own **office**. An office stores its goal, deadline, your preferences, and notes. The **AI advisor** in that office answers with that context, in the language you write in (Korean or English). It opens with a briefing (next task, overdue work, finish forecast), draws **charts** on request, and suggests follow-up questions. Good advice can be pinned to the **Plan** tab, and tasks go on the **Tasks** tab with a progress bar.
 
 ## Main features
 
 | Feature | Description |
 |---|---|
-| Lobby | All your offices as doors in a building. Create, edit, delete offices |
-| Pixel office | Click the advisor, desk, whiteboard, or cabinet to open its panel |
-| AI advisor | Context-aware chat (goal, deadline, preferences, tasks, notes), replies in your language |
-| Desk memo | To-do checklist with a progress bar |
-| Whiteboard | Pinned AI plans and a D-day counter |
-| Cabinet | Notes and links that are also sent to the AI as context |
+| Lobby | All your offices as doors in a building. Create, edit (✎), delete (🗑), pick a theme color; 🔄 Start over restores the samples |
+| Pixel office | Click the advisor, desk, whiteboard, or cabinet to open its tab; badges show open tasks, notes, and pins |
+| 💬 Chat (AI advisor) | Context-aware chat (goal, deadline, preferences, tasks, notes), replies in your language; briefing card with one-tap ✓ |
+| AI charts | Ask for a graph on any topic: the advisor returns a bar, line, or pie chart drawn as SVG, labeled as an AI estimate |
+| Follow-ups | Three suggested next questions after each answer, one tap to ask |
+| ✅ Tasks | To-do checklist with a progress bar; ★ 📅 ⏱ buttons fill in importance, due date, and time |
+| 📊 Plan | Finish forecast chart, today's plan, pinned AI answers; D-day in the header |
+| 📁 Notes | Notes and links; the most relevant ones are sent to the AI as context |
 | Sample offices | Economics Team, Research Lab, Study Room, ready to try without typing |
 | KO / EN | The whole interface switches between Korean and English |
 | Engine Room | A page that runs every algorithm below live on the selected office's data |
@@ -33,20 +36,20 @@ Each concept does a real job in the app (code in `js/engine/`, pure functions te
 
 | Feature | Concept | Course | Code |
 |---|---|---|---|
-| Only the cabinet notes closest to your question are sent to the AI (RAG) | TF-IDF + cosine similarity, k-nearest neighbors; Hangul bigrams so Korean particles still match | Machine Learning | `tfidf.js` |
-| Forecast finish date and "N days late/early" on the whiteboard | Least-squares linear regression on (day, tasks finished) | Machine Learning | `regression.js` |
-| "Next task" on the desk memo | Binary-heap priority queue, score = importance × urgency | Data Structures | `heap.js`, `tasks.js` |
+| Only the notes closest to your question are sent to the AI (RAG) | TF-IDF + cosine similarity, k-nearest neighbors; Hangul bigrams so Korean particles still match | Machine Learning | `tfidf.js` |
+| Forecast finish date and "N days late/early" on the Plan tab and in the briefing | Least-squares linear regression on (day, tasks finished) | Machine Learning | `regression.js` |
+| "Next task" on the Tasks tab and in the briefing | Binary-heap priority queue, score = importance × urgency | Data Structures | `heap.js`, `tasks.js` |
 | Task order that respects "after #2" dependencies, with cycle detection | Topological sort (Kahn's algorithm, BFS) with the heap as its queue | Discrete Math (graphs) | `graph.js` |
 | Today's plan that fills your free minutes, in the same order as "Next task"; the Engine Room compares it with EDF (Earliest Deadline First) | Scheduling: priority order vs. EDF | Computer Organization (processes) | `tasks.js` |
 | Advisor mood: idle / thinking / talking / celebrate / error | Finite state machine with a transition table | Discrete Math (FSM) | `fsm.js` |
-| Repeated questions answered instantly; failed calls retried | LRU cache; exponential backoff with jitter | Computer Organization (caching, TCP) | `net.js` |
+| An identical request (same question and context) in the same session is answered from memory; failed calls retried | LRU cache; exponential backoff with jitter | Computer Organization (caching, TCP) | `net.js` |
 | Your character walks around the furniture to the object you click | A* search with the Manhattan heuristic | Artificial Intelligence | `astar.js` |
 | New advisor's hair color picked from the office name | FNV-1a hash + modulo | Discrete Math (number theory) | `hash.js` |
-| Undo a delete (button or Ctrl/⌘+Z) | Stack | Data Structures | `office.js` |
+| Undo deleting a task, note, or pin (button or Ctrl/⌘+Z, until reload) | Stack | Data Structures | `office.js` |
 
 The AI also receives the app's own analysis (recommended task order and forecast), so its advice matches what the planner computed.
 
-**Quick-add syntax** on the desk memo: `Make slides !3 @12-10 ~45m #2` means importance 3, due Dec 10, about 45 minutes, after task #2. Click a task's text to edit it with the same syntax.
+**Quick-add syntax** on the Tasks tab (or use the ★ 📅 ⏱ buttons): `Make slides !3 @12-10 ~45m #2` means importance 3, due Dec 10, about 45 minutes, after task #2. Click a task's text to edit it with the same syntax.
 
 ## Tech stack
 
@@ -66,6 +69,7 @@ js/common.js     # shared page setup (language toggle, nav, helpers)
 js/store.js      # localStorage, progress, D-day
 js/samples.js    # three sample offices
 js/sprites.js    # pixel art
+js/chart.js      # draws the AI's chart spec as SVG
 js/engine/       # algorithms: tfidf, regression, heap, graph, tasks, fsm, net, astar, hash
 js/home.js  js/lobby.js  js/office.js  js/engine-page.js  js/about.js   # page scripts
 api/ai.js        # serverless function: validates input, builds the prompt, calls Groq
@@ -105,9 +109,9 @@ npm test
 
 ## Limitations
 
-- Data lives only in the current browser; there is no sync between devices.
+- Data lives only in the current browser; there is no login or sync between devices. Use 🔄 Start over in the Lobby to reset.
 - The free Groq tier has rate limits. When it is hit, the advisor asks you to retry.
-- AI answers can be wrong. Double-check important dates and facts.
+- AI answers can be wrong. The model has no internet, so chart figures about the world are estimates from its memory.
 
 ## Credits
 

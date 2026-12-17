@@ -13,8 +13,18 @@ export function load() {
   try {
     const data = JSON.parse(localStorage.getItem(KEY));
     if (Array.isArray(data)) {
-      data.forEach((o) => (o.todos = normalizeTodos(o.todos ?? [])));
-      return data;
+      // Repair what can be repaired, drop what cannot, so one bad entry never wipes the rest.
+      const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' || typeof x === 'string') : []);
+      return data
+        .filter((o) => o && typeof o === 'object' && typeof o.id === 'string')
+        .map((o) => ({
+          ...o,
+          advisor: o.advisor && typeof o.advisor === 'object' ? o.advisor : { name: '', hair: '#3b2a20' },
+          todos: normalizeTodos(list(o.todos).filter((x) => typeof x === 'object')),
+          whiteboard: list(o.whiteboard),
+          cabinet: list(o.cabinet),
+          chat: list(o.chat).filter((x) => typeof x === 'object'),
+        }));
     }
   } catch {
     // corrupted storage: fall through and re-seed samples

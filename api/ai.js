@@ -166,6 +166,7 @@ export default async function handler(req, res) {
     const upstream = await fetch(GROQ_URL, {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(25000), // a stuck provider call should not hold the function until Vercel kills it
       body: JSON.stringify({
         model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
         messages: [{ role: 'system', content: buildSystemPrompt(input.office, input.today, replyLanguage(input.messages.at(-1).content)) }, ...input.messages],

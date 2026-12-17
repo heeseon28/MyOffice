@@ -2,6 +2,7 @@
 import { initPage, el } from './common.js';
 import { t, tx } from './i18n.js';
 import { load } from './store.js';
+import { buildSamples } from './samples.js';
 import { advisorSVG, hairFor, FLOOR } from './sprites.js';
 import { rank } from './engine/tfidf.js';
 import { forecast, dayNum } from './engine/regression.js';
@@ -13,6 +14,7 @@ import { fnv1a } from './engine/hash.js';
 import { planOrder, priorityScore } from './engine/tasks.js';
 
 const offices = load();
+if (!offices.length) offices.push(...buildSamples()); // everything deleted: demo on sample data (never saved here)
 const pick = document.getElementById('office-pick');
 const today = new Date().toLocaleDateString('en-CA');
 let office = offices.find((o) => o.id === new URLSearchParams(location.search).get('id')) ?? offices[0];

@@ -33,7 +33,7 @@
     <form id="office-form">
       <h2 class="win-title" id="form-title"></h2>
       <div class="win-body form-grid">
-        <label><span data-i18n="form.name"></span><input name="name" required maxlength="40"></label>
+        <label><span data-i18n="form.name"></span><input name="name" required pattern=".*\S.*" maxlength="40"></label>
         <label><span data-i18n="form.advisor"></span><input name="advisor" maxlength="30" data-i18n-ph="form.advisorPh"></label>
         <label><span data-i18n="form.goal"></span><textarea name="goal" required maxlength="300" rows="2" data-i18n-ph="form.goalPh"></textarea></label>
         <label><span data-i18n="form.deadline"></span><input name="deadline" type="date"></label>
