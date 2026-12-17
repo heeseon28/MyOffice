@@ -13,7 +13,7 @@ import { LRUCache, backoffDelay, withRetry } from '../js/engine/net.js';
 import { astar } from '../js/engine/astar.js';
 import { fnv1a } from '../js/engine/hash.js';
 import { priorityScore, planOrder, parseTask, packDay, hhmm } from '../js/engine/tasks.js';
-import { validate, buildSystemPrompt, replyLanguage, toPlainText, taskCharts, parseChart } from '../api/ai.js';
+import { validate, buildSystemPrompt, replyLanguage, toPlainText, taskCharts, parseChart, parseNext } from '../api/ai.js';
 
 // Korean and English dictionaries have the same keys.
 assert.deepEqual(Object.keys(dict.ko).sort(), Object.keys(dict.en).sort(), 'ko/en keys differ');
@@ -176,5 +176,13 @@ assert.equal(taskCharts([{ done: true }, { done: false, due: '2026-12-20' }, { d
   assert.equal(parseChart('CHART: {"type":"bar","labels":["a"],"values":[1]}').chart, null); // too few items
   assert.equal(parseChart('CHART: {broken').chart, null);
   assert.equal(parseChart('no chart here').text, 'no chart here');
+  const multi = parseChart('Look:\n```\nCHART: {"type":"bar","title":"예산","unit":"원",\n "labels":["식비","교통"],\n "values":["1,200","5.1%"]}\n```\nDone.');
+  assert.deepEqual(multi.chart?.values, [1200, 5.1]);
+  assert.equal(multi.text, 'Look:\nDone.');
+  assert.ok(parseChart('• CHART: {"type":"pie","labels":["a","b"],"values":[1,2]}').chart);
+  assert.equal(parseChart('CHART: {"type":"bar","labels":["a","b"],"values":[null,2]}').chart, null);
+  assert.equal(parseChart('my chart: see {"x":1}').chart, null); // lowercase prose is not a spec
+  assert.deepEqual(parseNext('Hi.\nNEXT: 그래프 | 계획 짜줘 |  ').next, ['그래프', '계획 짜줘']);
+  assert.equal(parseNext('Hi.\nNEXT: a | b').text, 'Hi.');
 }
 console.log('chart spec ok');

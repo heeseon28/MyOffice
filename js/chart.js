@@ -17,16 +17,19 @@ const short = (l, n) => (l.length > n ? `${l.slice(0, n - 1)}…` : l);
 
 function axes(svg, c) {
   const P = { l: 40, r: 10, t: 38, b: 34 };
-  const max = Math.max(...c.values, 0);
-  const min = Math.min(...c.values, 0);
+  // Round the axis to 1/2/5 x 10^k steps so ticks read 0, 2, 4, 6 instead of 0, 1.27, 2.55
+  const raw = (Math.max(...c.values, 0) - Math.min(...c.values, 0)) / 4 || 1;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const tick = [1, 2, 5, 10].map((m) => m * pow).find((v) => v >= raw);
+  const max = Math.ceil(Math.max(...c.values, 0) / tick) * tick;
+  const min = Math.floor(Math.min(...c.values, 0) / tick) * tick;
   const span = max - min || 1;
   const iw = W - P.l - P.r;
   const ih = H - P.t - P.b;
   const y = (v) => P.t + (ih * (max - v)) / span;
   const step = iw / c.labels.length;
   const x = (i) => P.l + step * i + step / 2;
-  for (let k = 0; k <= 4; k++) {
-    const v = min + (span * k) / 4;
+  for (let v = min; v <= max + tick / 2; v += tick) {
     svg.append(s('line', { x1: P.l, x2: W - P.r, y1: y(v), y2: y(v), class: 'grid' }));
     svg.append(s('text', { x: P.l - 4, y: y(v) + 3, 'text-anchor': 'end', class: 'tick' }, fmt(v)));
   }

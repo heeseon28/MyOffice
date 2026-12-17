@@ -29,8 +29,8 @@ function render() {
     const actions = el(
       'div',
       { className: 'door-actions' },
-      el('button', { type: 'button', className: 'mini-btn', textContent: t('lobby.edit'), onclick: () => openForm(o) }),
-      el('button', { type: 'button', className: 'mini-btn danger', textContent: t('lobby.delete'), onclick: () => remove(o) })
+      el('button', { type: 'button', className: 'mini-btn icon', textContent: '✎', ariaLabel: t('lobby.edit'), title: t('lobby.edit'), onclick: () => openForm(o) }),
+      el('button', { type: 'button', className: 'mini-btn icon danger', textContent: '🗑', ariaLabel: t('lobby.delete'), title: t('lobby.delete'), onclick: () => remove(o) })
     );
     return el('div', { className: 'door-card' }, door, info, actions);
   });
@@ -84,7 +84,7 @@ form.addEventListener('submit', (e) => {
       todos: [],
       whiteboard: [],
       cabinet: [],
-      chat: [{ role: 'assistant', content: t('chat.greeting', { name: fields.name }) }],
+      chat: [],
     });
   }
   save(offices);

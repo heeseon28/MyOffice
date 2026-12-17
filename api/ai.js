@@ -62,15 +62,28 @@ export function taskCharts(todos) {
   return `Done: ${done}, Open: ${todos.length - done}${due ? `. Open tasks per due date: ${due}` : ''}`;
 }
 
-// The model may add one "CHART: {json}" line; the browser draws it. Model output is untrusted, so validate it.
+// Model output is untrusted, so the chart spec is validated here. A small model formats it loosely
+// (multi-line JSON, backticks, "5.1%", "1,200"), so the parser is lenient about form and strict about content.
+const num = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v.replace(/[^0-9.eE+-]/g, '')) : NaN);
+
 export function parseChart(text) {
-  const m = text.match(/^[ \t]*CHART:[ \t]*(\{.*\})[ \t]*(?:\n|$)/m);
-  if (!m) return { text, chart: null };
-  const rest = text.replace(m[0], '').trim();
+  const at = text.search(/CHART\s*:/);
+  const open = at < 0 ? -1 : text.indexOf('{', at);
+  if (open < 0 || !/^CHART\s*:[\s`]*$/.test(text.slice(at, open))) return { text, chart: null };
+  let depth = 0;
+  let end = -1;
+  // shortcut: ignores braces inside JSON strings; chart titles do not use them
+  for (let i = open; i < text.length && end < 0; i++) {
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}' && --depth === 0) end = i;
+  }
+  if (end < 0) return { text, chart: null };
+  const lineEnd = text.indexOf('\n', end);
+  const rest = (text.slice(0, text.lastIndexOf('\n', at) + 1) + (lineEnd < 0 ? '' : text.slice(lineEnd + 1))).replace(/^[ \t]*`+[ \t]*(?:\n|$)/gm, '').trim();
   try {
-    const c = JSON.parse(m[1]);
+    const c = JSON.parse(text.slice(open, end + 1));
     const labels = Array.isArray(c.labels) ? c.labels.slice(0, 12).map((x) => String(x).slice(0, 30)) : [];
-    const values = Array.isArray(c.values) ? c.values.slice(0, 12).map(Number) : [];
+    const values = Array.isArray(c.values) ? c.values.slice(0, 12).map(num) : [];
     const ok =
       ['bar', 'line', 'pie'].includes(c.type) &&
       labels.length >= 2 &&
@@ -81,6 +94,14 @@ export function parseChart(text) {
   } catch {
     return { text: rest, chart: null };
   }
+}
+
+// Optional last line "NEXT: a | b | c" becomes one-click follow-up questions.
+export function parseNext(text) {
+  const m = text.match(/^[ \t•*-]*NEXT\s*:\s*(.+)$/m);
+  if (!m) return { text, next: [] };
+  const next = m[1].split('|').map((x) => x.trim().slice(0, 60)).filter(Boolean).slice(0, 3);
+  return { text: text.replace(m[0], '').trim(), next };
 }
 
 export function buildSystemPrompt(office, today, language = 'English') {
@@ -104,16 +125,25 @@ export function buildSystemPrompt(office, today, language = 'English') {
     'RULES',
     `- The user's latest message is in ${language}. Reply ONLY in ${language}, even if the context above is in another language.`,
     '- Tailor every answer to the goal, deadline, tasks, and notes above. Follow the user preferences, including answer length and level.',
+    '- Keep it short: at most 4 sentences or 5 bullets (about 80 words) unless the user asks for detail. No greeting, no restating the question.',
     '- Be concrete and actionable. For plans, use a short numbered list with days or steps.',
     '- Use the dates and weekdays given above exactly; do not compute weekdays yourself.',
     '- When suggesting what to do next, follow the recommended task order from the planner analysis unless the user asks otherwise.',
     '- Stay in character as a supportive mentor, but keep role-play light.',
     '- Do what the user asks yourself, right now, in this reply. Never hand the work back (no "try making...", "you could use Excel", "first tell me..."). Only give the user tasks when they ask for advice or a plan.',
-    '- Be proactive: when the user asks for something, deliver it fully, then end with one short offer of the next concrete thing you can do for them.',
-    '- CHARTS: whenever the user asks for a graph, chart, or visual, or when numbers are easier to see as a picture (any topic: their tasks, study time, budgets, economics, science, comparisons), add exactly one line: CHART: {"type":"bar","title":"...","unit":"...","labels":["A","B"],"values":[1,2]} as one-line JSON, 2-12 items, plain numbers. The app draws it, so never draw text bars yourself. Use "line" for change over time, "pie" for shares of a whole, "bar" to compare items. Write the labels and title in the reply language. After the chart line, give the key takeaway in one or two sentences.',
-    '- Chart numbers about the user\'s tasks must come from TASK DATA. For general knowledge (for example past inflation rates), use well-known approximate figures, put the period and "approx." in the title, and never present them as live or today\'s data. You have no internet: for today\'s prices or news, say so and chart what you do know.',
     '- Use plain text only: no markdown tables, headings, or bold markers.',
     '- If information is missing, make a sensible assumption, say it in one short line, and still answer.',
+    '',
+    'CHART FORMAT (the app draws it; never draw text bars or tell the user to make a chart)',
+    '- Any request for a graph, chart, plot, visual, 그래프, 차트 or 시각화, on any topic (their tasks, study, budgets, economics, science), MUST include exactly one line like:',
+    'CHART: {"type":"line","title":"한국 물가상승률 2019-2023 (approx.)","unit":"%","labels":["2019","2020","2021","2022","2023"],"values":[0.4,0.5,2.5,5.1,3.6]}',
+    '- One line of JSON, no code block, no backticks. values are bare numbers (5.1, not "5.1%"); the unit goes in "unit". 2-12 items, labels at most 8 characters.',
+    '- "line" for change over time, "pie" for shares of a whole, "bar" to compare items. Title and labels in the reply language.',
+    '- Numbers about the user\'s tasks come only from TASK DATA. For general knowledge use well-known approximate figures with the period and "approx." in the title. You have no internet: never present figures as live or today\'s data.',
+    '- You may also add a chart unasked when numbers are clearer as a picture.',
+    '',
+    'FOLLOW-UPS',
+    `- Always end with one last line: NEXT: <follow-up 1> | <follow-up 2> | <follow-up 3>. These are short questions (under 20 characters) the user would want to click next, in ${language}; at least one asks for a chart.`,
   ];
   return lines.join('\n');
 }
@@ -137,7 +167,9 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         model: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
         messages: [{ role: 'system', content: buildSystemPrompt(input.office, input.today, replyLanguage(input.messages.at(-1).content)) }, ...input.messages],
-        temperature: 0.6,
+        temperature: 0.4,
+        // gpt-oss reasons first and that counts toward max_tokens; low effort keeps room for the reply and the CHART line
+        ...(/gpt-oss/.test(process.env.GROQ_MODEL || 'openai/gpt-oss-20b') && { reasoning_effort: 'low' }),
         max_tokens: 2048,
       }),
     });
@@ -146,9 +178,10 @@ export default async function handler(req, res) {
       return res.status(upstream.status === 429 ? 429 : 502).json({ error: 'AI provider error' });
     }
     const data = await upstream.json();
-    const { text: reply, chart } = parseChart(toPlainText(data.choices?.[0]?.message?.content ?? '').trim());
+    const { text, next } = parseNext(toPlainText(data.choices?.[0]?.message?.content ?? '').trim());
+    const { text: reply, chart } = parseChart(text);
     if (!reply && !chart) return res.status(502).json({ error: 'Empty AI reply' });
-    return res.status(200).json({ reply, chart });
+    return res.status(200).json({ reply, chart, next });
   } catch (err) {
     console.error('AI request failed', err);
     return res.status(502).json({ error: 'AI request failed' });

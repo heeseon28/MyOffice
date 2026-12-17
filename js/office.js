@@ -4,7 +4,7 @@ import { t, tx } from './i18n.js';
 import { load, save, uid, progress, THEMES } from './store.js';
 import { advisorSVG, propSVG, FLOOR } from './sprites.js';
 import { rank } from './engine/tfidf.js';
-import { forecast, dayNum } from './engine/regression.js';
+import { forecast, dayNum, fromDayNum } from './engine/regression.js';
 import { transition } from './engine/fsm.js';
 import { LRUCache, withRetry } from './engine/net.js';
 import { astar } from './engine/astar.js';
@@ -48,6 +48,23 @@ function send(event) {
   clearTimeout(moodTimer);
   if (mood === 'talking' || mood === 'celebrate') moodTimer = setTimeout(() => send('DONE'), 3500);
 }
+
+// One place for checking a task off, used by the row checkbox, the next-task card and the briefing.
+function setDone(item, done) {
+  const day = today();
+  item.done = done;
+  if (done) {
+    item.doneAt = day; // feeds the finish forecast
+    const next = planOrder(office, day).order[0];
+    bubbleNote = next ? t('fsm.doneNext', { done: tx(item.text), next: tx(next.text) }) : t('brief.allDone');
+    send('CHEER');
+  } else delete item.doneAt;
+  persist();
+  renderPanel();
+}
+
+const iconBtn = (icon, label, onclick, extra = {}) =>
+  el('button', { type: 'button', className: 'mini-btn icon', textContent: icon, ariaLabel: label, title: label, onclick, ...extra });
 
 // ---------- Undo (a stack of restore functions) ----------
 function removeWithUndo(list, i) {
@@ -150,6 +167,15 @@ function renderHud() {
   const pct = progress(office);
   document.getElementById('hud-bar').style.width = `${pct}%`;
   document.getElementById('hud-pct').textContent = `${pct}%`;
+  const bar = document.getElementById('hud-progress');
+  bar.ariaLabel = t('office.progress');
+  bar.ariaValueNow = pct;
+  // Scene objects double as status: open tasks on the desk, notes in the cabinet, pins on the board.
+  const counts = { memo: office.todos.filter((x) => !x.done).length, cabinet: office.cabinet.length, whiteboard: office.whiteboard.length };
+  document.querySelectorAll('.obj').forEach((o) => {
+    o.ariaLabel = o.dataset.tab === 'advisor' ? `${tx(office.advisor.name)} · ${t('tab.advisor')}` : t(`tab.${o.dataset.tab}`);
+    if (o.dataset.tab in counts) o.dataset.count = counts[o.dataset.tab] || '';
+  });
 }
 
 function renderPanel() {
@@ -161,7 +187,7 @@ function renderPanel() {
 }
 
 // ---------- Advisor (AI chat) ----------
-// The advisor speaks first: today's status, computed locally, with shortcuts to act on it.
+// The advisor speaks first: what to do next (with a one-tap ✓), what is late, and the forecast. Computed locally.
 function briefing() {
   const day = today();
   const next = planOrder(office, day).order[0];
@@ -169,31 +195,21 @@ function briefing() {
   const overdue = open.filter((x) => x.due && x.due < day);
   const fc = office.deadline && open.length ? forecast(office.todos, day) : null;
   const diff = fc?.finish ? dayNum(office.deadline) - dayNum(fc.finish) : null;
+  const card = el('div', { className: 'brief', title: t('chat.knows', { goal: tx(office.goal) || '—', prefs: tx(office.preferences) || '—' }) });
+  if (next) card.append(el('div', { className: 'brief-next' }, el('span', { textContent: t('brief.next', { task: tx(next.text) }) }), iconBtn('✓', t('memo.markDone'), () => setDone(next, true))));
   const lines = [
-    t('brief.status', { dday: ddayText(office.deadline) || t('office.noDeadline'), pct: progress(office) }),
-    next && t('brief.next', { task: tx(next.text) }),
     overdue.length && t('brief.overdue', { n: overdue.length, names: overdue.map((x) => tx(x.text)).join(', ') }),
     diff !== null && (diff > 0 ? t('wb.fcEarly', { n: diff }) : diff < 0 ? t('wb.fcLate', { n: -diff }) : t('wb.fcOnDay')),
     !office.todos.length ? t('brief.empty') : !open.length && t('brief.allDone'),
   ].filter(Boolean);
-  return el(
-    'div',
-    { className: 'brief', title: t('chat.knows', { goal: tx(office.goal) || '—', prefs: tx(office.preferences) || '—' }) },
-    el('div', { className: 'brief-text', textContent: lines.join('\n') }),
-    el(
-      'div',
-      { className: 'brief-actions' },
-      el('button', { type: 'button', className: 'mini-btn', textContent: t('brief.toTasks'), onclick: () => openTab('memo') }),
-      el('button', { type: 'button', className: 'mini-btn', textContent: t('brief.toPlan'), onclick: () => openTab('whiteboard') })
-    )
-  );
+  if (lines.length) card.append(el('div', { className: 'brief-text', textContent: lines.join('\n') }));
+  return card;
 }
 
 function renderAdvisor() {
   const thinking = mood === 'thinking';
   body.append(briefing());
   const log = el('div', { className: 'chat-log' });
-  if (!office.chat.length) log.append(el('div', { className: 'msg assistant' }, el('div', { textContent: t('chat.greeting') })));
   office.chat.forEach((m) => {
     const bubble = el('div', { className: `msg ${m.role}` }, el('div', { textContent: tx(m.content) }));
     if (['bar', 'line', 'pie'].includes(m.chart?.type) && Array.isArray(m.chart.labels) && Array.isArray(m.chart.values)) bubble.insertBefore(chartEl(m.chart), bubble.firstChild.nextSibling);
@@ -201,19 +217,17 @@ function renderAdvisor() {
       const text = tx(m.content);
       const pinned = office.whiteboard.some((p) => tx(p) === text);
       bubble.append(
-        el('button', {
-          type: 'button',
-          className: 'mini-btn pin',
-          textContent: pinned ? '📌 ✓' : t('chat.pin'),
-          title: t('chat.pinTitle'),
-          disabled: pinned,
-          onclick: () => {
+        iconBtn(
+          pinned ? '📌✓' : '📌',
+          t('chat.pin'),
+          () => {
             office.whiteboard.push(text);
             persist();
             renderPanel();
             toast(t('chat.pinned'));
           },
-        })
+          { className: 'mini-btn icon pin', disabled: pinned }
+        )
       );
     }
     log.append(bubble);
@@ -225,7 +239,7 @@ function renderAdvisor() {
         'div',
         { className: 'msg error' },
         el('span', { textContent: t(lastError) }),
-        el('button', { type: 'button', className: 'mini-btn', textContent: t('chat.retry'), onclick: ask })
+        iconBtn('↻', t('chat.retry'), ask)
       )
     );
   }
@@ -238,7 +252,8 @@ function renderAdvisor() {
     value: draft,
   });
   input.oninput = () => (draft = input.value);
-  const form = el('form', { className: 'chat-form' }, input, el('button', { className: 'btn btn-small', textContent: t('chat.send'), disabled: thinking }));
+  input.ariaLabel = t('chat.placeholder', { name: tx(office.advisor.name) });
+  const form = el('form', { className: 'chat-form' }, input, el('button', { className: 'btn btn-small', textContent: '➤', ariaLabel: t('chat.send'), title: t('chat.send'), disabled: thinking }));
   const submit = (q) => {
     if (!q || mood === 'thinking') return;
     draft = '';
@@ -251,24 +266,25 @@ function renderAdvisor() {
     submit(input.value.trim());
   };
   const dock = el('div', { className: 'dock' });
-  // One-click questions: a chart request is always there.
-  const starters = office.chat.some((m) => m.role === 'user') ? ['chat.s4', 'chat.s2', 'chat.s3'] : ['chat.s1', 'chat.s2', 'chat.s4'];
-  dock.append(el('div', { className: 'starters' }, ...starters.map((k) => el('button', { type: 'button', className: 'mini-btn', textContent: t(k), disabled: thinking, onclick: () => submit(t(k)) }))));
+  // One-click questions: the AI's own follow-ups after an answer, otherwise fixed starters (one always asks for a chart).
+  const last = office.chat.at(-1);
+  const starters = last?.role === 'assistant' && Array.isArray(last.next) && last.next.length ? last.next.map(String) : ['chat.s1', 'chat.s2', 'chat.s4'].map((k) => t(k));
+  dock.append(el('div', { className: 'starters' }, ...starters.map((q) => el('button', { type: 'button', className: 'mini-btn', textContent: q, disabled: thinking, onclick: () => submit(q) }))));
   dock.append(form);
   if (office.chat.length > 1) {
     dock.append(
-      el('button', {
-        type: 'button',
-        className: 'mini-btn subtle clear-chat',
-        textContent: t('chat.clear'),
-        onclick: () => {
+      iconBtn(
+        '🗑',
+        t('chat.clear'),
+        () => {
           if (!confirm(t('chat.confirmClear'))) return;
           office.chat = [];
           lastError = null;
           persist();
           renderPanel();
         },
-      })
+        { className: 'mini-btn icon subtle clear-chat' }
+      )
     );
   }
   body.append(log, dock);
@@ -279,18 +295,20 @@ async function ask() {
   send('ASK');
   lastError = null;
   renderPanel();
-  const messages = office.chat.slice(-12).map((m) => ({ role: m.role, content: tx(m.content) }));
+  const messages = office.chat
+    .slice(-12)
+    .map((m) => ({ role: m.role, content: (tx(m.content) + (m.chart ? `\nCHART: ${JSON.stringify(m.chart)}` : '')).trim() }))
+    .filter((m) => m.content);
   const payload = { office: context(messages.at(-1).content), today: today(), messages };
   const key = JSON.stringify(payload);
   try {
     let reply = cache.get(key);
-    if (reply) toast(t('chat.cached'));
-    else {
+    if (!reply) {
       reply = await withRetry(
         async () => {
           const res = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
           const data = await res.json().catch(() => ({}));
-          if (res.ok && (data.reply || data.chart)) return { content: data.reply || '', chart: data.chart || null };
+          if (res.ok && (data.reply || data.chart)) return { content: data.reply || '', chart: data.chart || null, next: Array.isArray(data.next) ? data.next.slice(0, 3) : [] };
           const err = new Error(res.status === 429 ? 'err.rate' : 'err.ai');
           err.retry = res.status === 429 || res.status >= 502; // bad input or missing key will not fix itself
           throw err;
@@ -329,17 +347,7 @@ function taskRow(item, i, { day, next, numOf, openIds, rankOf }) {
     type: 'checkbox',
     checked: item.done,
     ariaLabel: tx(item.text),
-    onchange: () => {
-      item.done = box.checked;
-      if (item.done) {
-        item.doneAt = day; // feeds the finish forecast
-        const next = planOrder(office, day).order[0];
-        bubbleNote = next ? t('fsm.doneNext', { done: tx(item.text), next: tx(next.text) }) : t('brief.allDone');
-        send('CHEER');
-      } else delete item.doneAt;
-      persist();
-      renderPanel();
-    },
+    onchange: () => setDone(item, box.checked),
   });
   // Only what is unusual gets a chip: defaults (importance 2, 30 min) stay quiet.
   const soon = item.due && dayNum(item.due) - dayNum(day) <= 1;
@@ -399,7 +407,7 @@ function renderMemo() {
     rankOf: new Map(plan.order.map((x, i) => [x.id, i + 1])),
   };
 
-  if (ctx.next) body.append(el('div', { className: 'next-card' }, el('strong', { textContent: t('memo.next') }), el('span', { textContent: tx(ctx.next.text) })));
+  if (ctx.next) body.append(el('div', { className: 'next-card' }, el('strong', { textContent: t('memo.next') }), el('span', { textContent: tx(ctx.next.text) }), iconBtn('✓', t('memo.markDone'), () => setDone(ctx.next, true))));
   else if (office.todos.length && !ctx.openIds.size) body.append(el('div', { className: 'next-card', textContent: t('memo.allDone') }));
   if (plan.cyclic.length) {
     body.append(el('p', { className: 'warn', textContent: t('memo.cycle', { names: plan.cyclic.map((x) => tx(x.text)).join(', ') }) }));
@@ -422,8 +430,25 @@ function renderMemo() {
         if (!task.text) return false;
         office.todos.push({ id: uid(), done: false, ...task });
       }),
-      el('details', { className: 'tips' }, el('summary', { textContent: t('memo.tips') }), el('p', { textContent: t('memo.syntax') }))
+      quickInsert()
     )
+  );
+}
+
+// Icon buttons that type the quick-add syntax for you, so nobody has to learn it.
+function quickInsert() {
+  const tomorrow = fromDayNum(dayNum(today()) + 1).slice(5);
+  const put = (token) => () => {
+    const input = body.querySelector('.add-form input');
+    input.value = `${input.value.trimEnd()} ${token}`.trimStart();
+    input.focus();
+  };
+  return el(
+    'div',
+    { className: 'quick', title: t('memo.syntax') },
+    iconBtn('★', t('memo.qImp'), put('!3')),
+    iconBtn('📅', t('memo.qDue'), put(`@${tomorrow}`)),
+    iconBtn('⏱', t('memo.qEst'), put('~60m'))
   );
 }
 
@@ -437,12 +462,13 @@ function forecastBox(day) {
     return box;
   }
   const pace = (fc.perDay * 7).toFixed(1);
+  const d0 = dayNum(fc.start);
+  if (fc.points.length >= 2) box.append(chartEl({ type: 'line', title: t('wb.fcChart'), unit: '', labels: fc.points.map(([x]) => fromDayNum(d0 + x).slice(5)), values: fc.points.map(([, y]) => y) }));
   if (office.deadline) {
     const diff = dayNum(office.deadline) - dayNum(fc.finish);
     const msg = diff > 0 ? t('wb.fcEarly', { n: diff }) : diff < 0 ? t('wb.fcLate', { n: -diff }) : t('wb.fcOnDay');
     box.append(el('p', { className: `verdict ${diff < 0 ? 'late' : 'ok'}`, textContent: msg }));
     box.append(el('p', { className: 'sub', textContent: t('wb.fcDetail', { date: fc.finish, deadline: office.deadline, pace }) }));
-    if (diff < 0) box.append(el('p', { className: 'sub', textContent: t('wb.fcTip') }));
   } else box.append(el('p', { className: 'sub', textContent: t('wb.fcDetailNoDl', { date: fc.finish, pace }) }));
   return box;
 }
@@ -482,7 +508,7 @@ function scheduleBox(day) {
     'section',
     { className: 'wb-box' },
     el('h3', { textContent: t(tomorrow ? 'wb.scheduleTomorrow' : 'wb.schedule') }),
-    el('div', { className: 'sched-inputs' }, t('wb.from'), start, free, t('wb.for')),
+    el('div', { className: 'sched-inputs' }, '⏰', start, '⏳', free),
     list
   );
 }
@@ -516,7 +542,6 @@ function renderCabinet() {
       el(
         'li',
         {},
-        el('span', { textContent: '📁 ' }),
         content,
         el('button', { type: 'button', className: 'mini-btn subtle del', textContent: '✕', ariaLabel: t('memo.delete'), onclick: () => removeWithUndo(office.cabinet, i) })
       )
@@ -529,7 +554,7 @@ function renderCabinet() {
 // onAdd may return false to reject the input.
 function addForm(phKey, btnKey, onAdd) {
   const input = el('input', { placeholder: t(phKey), maxLength: 300, ariaLabel: t(phKey) });
-  const form = el('form', { className: 'add-form' }, input, el('button', { className: 'btn btn-small', textContent: t(btnKey) }));
+  const form = el('form', { className: 'add-form' }, input, el('button', { className: 'btn btn-small', textContent: '＋', ariaLabel: t(btnKey), title: t(btnKey) }));
   form.onsubmit = (e) => {
     e.preventDefault();
     const v = input.value.trim();

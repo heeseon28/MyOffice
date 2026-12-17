@@ -114,7 +114,7 @@ a { color: inherit; }
 .badge {
   display: inline-block; font-family: var(--pixel); font-size: 0.85rem;
   padding: 2px 10px; border-radius: 999px; border: 2px solid var(--ink);
-  background: #fff; color: #e0484d;
+  background: #fff; color: #c0282d;
 }
 .badge.big { font-size: 1.4rem; padding: 4px 16px; }
 
@@ -302,7 +302,7 @@ li.empty, p.empty { border: none !important; color: var(--muted); font-size: 0.9
 .faq p { margin: 6px 0 0 18px; }
 
 /* ---------- Footer & toast ---------- */
-.footer { text-align: center; font-size: 0.8rem; padding: 14px; color: #fff; background: var(--grass-dark); border-top: 4px solid var(--grass); }
+.footer { text-align: center; font-size: 0.8rem; padding: 14px; color: #fff; background: #3a7a26; border-top: 4px solid var(--grass); }
 .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
   font-family: var(--pixel); background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 10px; transition: 0.25s;
@@ -356,8 +356,9 @@ li.empty, p.empty { border: none !important; color: var(--muted); font-size: 0.9
   font-size: 0.85rem; line-height: 1.5;
 }
 .brief-text { white-space: pre-line; }
-.brief-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-.msg .chart { display: block; width: 100%; min-width: 240px; max-width: 360px; margin: 6px 0; background: #fffaf0; border: 1px solid var(--line); border-radius: 8px; }
+.brief-next { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-weight: 700; }
+.brief-text { margin-top: 4px; color: var(--muted); }
+.chart { display: block; width: 100%; min-width: 240px; max-width: 360px; margin: 6px 0; background: #fffaf0; border: 1px solid var(--line); border-radius: 8px; }
 .chart .chart-title { font-size: 11px; font-weight: 700; fill: var(--ink); }
 .chart .tick { font-size: 9px; fill: var(--muted); }
 .chart .legend { font-size: 10px; fill: var(--ink); }
@@ -497,3 +498,48 @@ table.fsm { border-collapse: collapse; font-size: 0.78rem; width: 100%; }
   .chart .label { font-size: 16px; }
   .compare { grid-template-columns: 1fr; }
 }
+
+/* ---------- Icon-first UI: the icon says what it is, the word stays for screen readers and hover ---------- */
+.mini-btn.icon { min-width: 32px; padding: 2px 6px; font-size: 0.95rem; line-height: 1; }
+.todo-text:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; border-radius: 4px; }
+.quick { display: flex; gap: 6px; }
+.next-card .mini-btn { margin-left: auto; }
+.sched-inputs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+.topbar nav a[href='/']::before { content: '🏠 '; }
+.topbar nav a[href='/lobby']::before { content: '🚪 '; }
+.topbar nav a[href='/engine']::before { content: '⚙️ '; }
+.topbar nav a[href='/about']::before { content: '❓ '; }
+[role='tab'][data-tab='advisor']::before, .obj[data-tab='advisor'] .obj-label::before { content: '💬 '; }
+[role='tab'][data-tab='memo']::before, .obj[data-tab='memo'] .obj-label::before { content: '✅ '; }
+[role='tab'][data-tab='whiteboard']::before, .obj[data-tab='whiteboard'] .obj-label::before { content: '📊 '; }
+[role='tab'][data-tab='cabinet']::before, .obj[data-tab='cabinet'] .obj-label::before { content: '📁 '; }
+.obj[data-tab='advisor'] .obj-label::before { content: none; }
+
+/* Live counts on the scene objects (open tasks, notes, pins) */
+.obj[data-count]:not([data-count=''])::after {
+  content: attr(data-count); position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 5px;
+  display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; color: #fff; background: #c0282d;
+  border: 2px solid var(--ink); border-radius: 999px;
+}
+
+@media (max-width: 800px) {
+  /* Icons only on small screens; the words stay in the DOM for screen readers */
+  .topbar nav a { font-size: 0; }
+  .topbar nav a::before { font-size: 1.15rem; }
+  .starters { flex-wrap: nowrap; overflow-x: auto; }
+  .starters .mini-btn { white-space: nowrap; }
+  .doors { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .new-door { min-height: 120px; }
+}
+@media (pointer: coarse) { .back-link { min-width: 44px; min-height: 44px; } }
+.topbar nav a::before { margin-right: 4px; }
+@media (max-width: 800px) { .topbar nav a::before { margin-right: 0; } }
+/* Home: three icon tiles read as a flow */
+.steps .win { position: relative; overflow: visible; box-shadow: none; border-width: 2px; }
+.steps .win-title { background: none; border: 0; }
+.steps .win-title { justify-content: center; text-align: center; font-size: 1.1rem; padding: 16px; }
+.steps .win:not(:last-child)::after {
+  content: '➜'; position: absolute; right: -17px; top: 50%; transform: translateY(-50%); z-index: 1; font-size: 1.1rem; color: var(--ink);
+}
+@media (max-width: 800px) { .steps .win:not(:last-child)::after { content: '⬇'; right: 50%; top: auto; bottom: -19px; transform: translateX(50%); } }
