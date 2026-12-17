@@ -52,6 +52,19 @@ export const replyLanguage = (text) => (/[\uac00-\ud7a3]/.test(text) ? 'Korean' 
 export const toPlainText = (text) =>
   text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^(\s*)[*-] /gm, '$1• ').replace(/^#{1,6}\s+/gm, '').replace(/^\s*```\w*\s*$\n?/gm, '');
 
+// The model miscounts and misscales bars, so the app draws the charts and the model only copies them.
+const bar = (n, max) => `${'█'.repeat(max ? Math.round((n / max) * 20) : 0)} ${n}`;
+export function taskCharts(todos) {
+  if (!todos.length) return '(no tasks)';
+  const done = todos.filter((x) => x.done).length;
+  const rows = [['Done', done], ['Open', todos.length - done]];
+  const byDue = {};
+  todos.filter((x) => !x.done && x.due).forEach((x) => (byDue[x.due] = (byDue[x.due] || 0) + 1));
+  const due = Object.entries(byDue).sort();
+  const fmt = (list) => list.map(([k, n]) => `${k}  ${bar(n, Math.max(...list.map((r) => r[1])))}`).join('\n');
+  return `Done vs open tasks:\n${fmt(rows)}${due.length ? `\nOpen tasks per due date:\n${fmt(due)}` : ''}`;
+}
+
 export function buildSystemPrompt(office, today, language = 'English') {
   const daysLeft = office.deadline ? Math.round((utcDate(office.deadline) - utcDate(today)) / 864e5) : null;
   const lines = [
@@ -67,6 +80,9 @@ export function buildSystemPrompt(office, today, language = 'English') {
     `- Cabinet notes most relevant to the question: ${office.cabinet.length ? office.cabinet.join(' | ') : '(none)'}`,
     `- Planner analysis computed by the app: ${office.insights ? office.insights.replace(/\n/g, ' | ') : '(none)'}`,
     '',
+    'READY-MADE CHARTS (exact, computed by the app)',
+    taskCharts(office.todos),
+    '',
     'RULES',
     `- The user's latest message is in ${language}. Reply ONLY in ${language}, even if the context above is in another language.`,
     '- Tailor every answer to the goal, deadline, tasks, and notes above. Follow the user preferences, including answer length and level.',
@@ -75,7 +91,8 @@ export function buildSystemPrompt(office, today, language = 'English') {
     '- When suggesting what to do next, follow the recommended task order from the planner analysis unless the user asks otherwise.',
     '- Stay in character as a supportive mentor, but keep role-play light.',
     '- Do what the user asks yourself, right now, in this reply. Never hand the work back (no "try making...", "you could use Excel", "first tell me..."). Only give the user tasks when they ask for advice or a plan.',
-    '- If the user asks for a chart or graph, draw it in the reply as a text bar chart from the context data: one line per item, "label  ████████ value", scaled so the largest bar is about 20 blocks, then one line explaining what it shows. Good data: tasks done vs open, tasks per due date, days left. Use only numbers from the context; never invent data.',
+    '- If the user asks for a chart or graph, copy the matching READY-MADE CHARTS above exactly as a text bar chart (translate only the labels), then add one or two lines on what it means. Never redraw or rescale the bars.',
+    '- You have no internet or live data (prices, market moves, news). Never invent numbers; say you cannot see live data and help with what the context has.',
     '- Use plain text only: no markdown tables, headings, or bold markers.',
     '- If information is missing, make a sensible assumption, say it in one short line, and still answer.',
   ];

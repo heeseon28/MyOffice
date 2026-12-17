@@ -13,7 +13,7 @@ import { LRUCache, backoffDelay, withRetry } from '../js/engine/net.js';
 import { astar } from '../js/engine/astar.js';
 import { fnv1a } from '../js/engine/hash.js';
 import { priorityScore, planOrder, parseTask, packDay, hhmm } from '../js/engine/tasks.js';
-import { validate, buildSystemPrompt, replyLanguage, toPlainText } from '../api/ai.js';
+import { validate, buildSystemPrompt, replyLanguage, toPlainText, taskCharts } from '../api/ai.js';
 
 // Korean and English dictionaries have the same keys.
 assert.deepEqual(Object.keys(dict.ko).sort(), Object.keys(dict.en).sort(), 'ko/en keys differ');
@@ -168,3 +168,6 @@ for (const o of buildSamples()) {
 }
 
 console.log('All checks passed');
+assert.equal(taskCharts([{ done: true }, { done: false, due: '2026-12-20' }, { done: false, due: '2026-12-20' }]),
+  'Done vs open tasks:\nDone  ██████████ 1\nOpen  ████████████████████ 2\nOpen tasks per due date:\n2026-12-20  ████████████████████ 2');
+console.log('taskCharts ok');
