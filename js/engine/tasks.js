@@ -39,7 +39,7 @@ export function parseTask(input, todos, today) {
       return s;
     })
     .replace(/(^|\s)~(\d{1,3})(m|h|분|시간)(?=\s|$)/g, (_, s, n, unit) => {
-      task.est = Math.min(Number(n) * (unit === 'h' || unit === '시간' ? 60 : 1), 600);
+      task.est = Math.min(Math.max(Number(n) * (unit === 'h' || unit === '시간' ? 60 : 1), 1), 600);
       return s;
     })
     .replace(/(^|\s)#(\d{1,2})(?=\s|$)/g, (m, s, n) => {

@@ -76,6 +76,16 @@ function pie(svg, c) {
   });
 }
 
+// Stored chats are user-editable data, so re-check the spec before drawing it.
+export const validChart = (c) =>
+  ['bar', 'line', 'pie'].includes(c?.type) &&
+  Array.isArray(c.labels) &&
+  Array.isArray(c.values) &&
+  c.labels.length >= 2 &&
+  c.labels.length === c.values.length &&
+  c.values.every(Number.isFinite) &&
+  (c.type !== 'pie' || (c.values.every((v) => v >= 0) && c.values.some((v) => v > 0)));
+
 export function chartEl(c) {
   const summary = c.labels.map((l, i) => `${l} ${fmt(c.values[i])}${c.unit}`).join(', ');
   const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': `${c.title}: ${summary}` });

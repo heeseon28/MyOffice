@@ -74,8 +74,10 @@ form.addEventListener('submit', (e) => {
   const advisorName = f.advisor.trim() || t('form.advisorDefault');
   if (editingId) {
     const o = offices.find((x) => x.id === editingId);
-    Object.assign(o, fields);
-    o.advisor = { ...o.advisor, name: advisorName };
+    // Sample offices hold {ko, en} text: keep it unless the user actually changed the field.
+    const keep = (old, v) => (tx(old) === v ? old : v);
+    Object.assign(o, fields, { name: keep(o.name, fields.name), goal: keep(o.goal, fields.goal), preferences: keep(o.preferences, fields.preferences) });
+    o.advisor = { ...o.advisor, name: keep(o.advisor.name, advisorName) };
   } else {
     offices.push({
       id: uid(),

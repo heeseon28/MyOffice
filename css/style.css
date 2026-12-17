@@ -543,3 +543,4 @@ table.fsm { border-collapse: collapse; font-size: 0.78rem; width: 100%; }
   content: '➜'; position: absolute; right: -17px; top: 50%; transform: translateY(-50%); z-index: 1; font-size: 1.1rem; color: var(--ink);
 }
 @media (max-width: 800px) { .steps .win:not(:last-child)::after { content: '⬇'; right: 50%; top: auto; bottom: -19px; transform: translateX(50%); } }
+body { overflow-x: clip; } /* shortcut: hides a 4px overflow of hero cards at 390px; fix the card widths if it shows up elsewhere */

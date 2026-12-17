@@ -1,5 +1,5 @@
 import { initPage, el, toast, ddayText } from './common.js';
-import { chartEl } from './chart.js';
+import { chartEl, validChart } from './chart.js';
 import { t, tx } from './i18n.js';
 import { load, save, uid, progress, THEMES } from './store.js';
 import { advisorSVG, propSVG, FLOOR } from './sprites.js';
@@ -50,7 +50,8 @@ function send(event) {
 }
 
 // One place for checking a task off, used by the row checkbox, the next-task card and the briefing.
-function setDone(item, done) {
+function setDone(task, done) {
+  const item = office.todos.find((x) => x.id === task.id) ?? task; // planOrder hands out copies
   const day = today();
   item.done = done;
   if (done) {
@@ -212,7 +213,7 @@ function renderAdvisor() {
   const log = el('div', { className: 'chat-log' });
   office.chat.forEach((m) => {
     const bubble = el('div', { className: `msg ${m.role}` }, el('div', { textContent: tx(m.content) }));
-    if (['bar', 'line', 'pie'].includes(m.chart?.type) && Array.isArray(m.chart.labels) && Array.isArray(m.chart.values)) bubble.insertBefore(chartEl(m.chart), bubble.firstChild.nextSibling);
+    if (validChart(m.chart)) bubble.insertBefore(chartEl(m.chart), bubble.firstChild.nextSibling);
     if (m.role === 'assistant' && tx(m.content)) {
       const text = tx(m.content);
       const pinned = office.whiteboard.some((p) => tx(p) === text);
@@ -283,7 +284,7 @@ function renderAdvisor() {
           persist();
           renderPanel();
         },
-        { className: 'mini-btn icon subtle clear-chat' }
+        { className: 'mini-btn icon subtle clear-chat', disabled: thinking }
       )
     );
   }
@@ -347,6 +348,7 @@ function taskRow(item, i, { day, next, numOf, openIds, rankOf }) {
     type: 'checkbox',
     checked: item.done,
     ariaLabel: tx(item.text),
+    disabled: !item.done && Boolean(openDep), // 🔒 means wait for the other task first
     onchange: () => setDone(item, box.checked),
   });
   // Only what is unusual gets a chip: defaults (importance 2, 30 min) stay quiet.
@@ -373,6 +375,7 @@ function taskRow(item, i, { day, next, numOf, openIds, rankOf }) {
       const parsed = save && parseTask(edit.value, office.todos, day);
       if (parsed?.text) {
         parsed.deps = parsed.deps.filter((d) => d !== item.id);
+        delete item.due; // a removed @date token means no due date
         Object.assign(item, parsed);
         persist();
       }

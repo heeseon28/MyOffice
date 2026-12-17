@@ -186,3 +186,5 @@ assert.equal(taskCharts([{ done: true }, { done: false, due: '2026-12-20' }, { d
   assert.equal(parseNext('Hi.\nNEXT: a | b').text, 'Hi.');
 }
 console.log('chart spec ok');
+assert.equal(parseTask('Zero ~0m', [], '2026-12-17').est, 1); // never a 0-minute block
+console.log('est floor ok');
