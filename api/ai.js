@@ -190,7 +190,7 @@ export default async function handler(req, res) {
     const { text, next } = parseNext(toPlainText(data.choices?.[0]?.message?.content ?? '').trim());
     const { text: reply, chart } = parseChart(text);
     if (!reply && !chart) return res.status(502).json({ error: 'Empty AI reply' });
-    return res.status(200).json({ reply, chart, next });
+    return res.status(200).json({ reply: reply || chart.title, chart, next });
   } catch (err) {
     console.error('AI request failed', err);
     return res.status(502).json({ error: 'AI request failed' });

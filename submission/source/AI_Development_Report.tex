@@ -88,7 +88,7 @@ Result: TF-IDF retrieval, regression forecast, heap, topological sort, schedulin
 \begin{itemize}
 \item \key{Topic and concept.} The first ideas were a lab hand-over tool and features built around CNN/RNN. I rejected both and steered toward a general personal-office service that a grader can try without typing anything (sample offices).
 \item \key{Original design.} I asked for a game-like look, but the artwork had to be original: every sprite is drawn in code, with no copied game assets.
-\item \key{Advisor behaviour.} The first advisor explained how to make a chart in Excel instead of making it; when pushed, it drew text bars with wrong lengths (one finished task shown as seven blocks). I required real charts: the model now returns numbers only, the server counts my tasks and validates the chart, and the browser draws it.
+\item \key{Advisor behaviour.} The first advisor explained how to make a chart in Excel instead of making it; when pushed, it drew text bars with wrong lengths (one finished task shown as seven blocks). I required real charts: the model now returns numbers only, the server gives the model exact task counts and validates the chart, and the browser draws it.
 \item \key{Too much text.} The AI-written interface explained everything in sentences. I had it cut copy on every page and turn buttons into icons that keep their names for hover and screen readers.
 \item \key{Honesty about AI numbers.} On the live site the advisor drew Korean interest rates that did not match reality. Instead of presenting them as facts, every AI chart now carries an ``AI estimate'' caption, and the limitation is stated in the PRD.
 \item \key{Scope on the deadline day.} When I asked about a login, I chose a ``Start over'' button over a full login system, to keep the release stable, and documented the limitation.
@@ -122,10 +122,10 @@ Result: TF-IDF retrieval, regression forecast, heap, topological sort, schedulin
 
 \section{How the Core Logic Works}
 \begin{itemize}
-\item \key{Context for every question.} The browser sends the office (goal, deadline, preferences, tasks, pinned plans) with the question to \texttt{api/ai.js}. The server checks sizes and formats, computes days left itself, picks the three most relevant notes and builds the system prompt. The Groq key stays on the server.
-\item \key{Relevant notes (TF-IDF).} The question and each note become word-weight vectors; words common to every note weigh less. Notes are ranked by cosine similarity to the question and only the top three are sent, which keeps the prompt short and on topic.
+\item \key{Context for every question.} The browser picks the three notes most relevant to the question and sends them with the office (goal, deadline, preferences, tasks, pinned plans) to \texttt{api/ai.js}. The server checks sizes and formats, computes days left itself and builds the system prompt. The Groq key stays on the server.
+\item \key{Relevant notes (TF-IDF).} The question and each note become word-weight vectors; words common to every note weigh less. In the browser, notes are ranked by cosine similarity to the question and only the top three are sent, which keeps the prompt short and on topic.
 \item \key{Next task (heap + topological sort).} Each open task scores importance $\times$ 10/(days left + 1). Kahn's algorithm releases a task only when its prerequisites are done, and a binary heap returns the highest-scoring ready task first ($O(\log n)$ per step).
-\item \key{Charts.} The model returns only numbers in one \texttt{CHART:} line; the server validates them (and replaces task numbers with exact counts), and the browser draws SVG with \texttt{textContent}, so model text is never run as HTML.
+\item \key{Charts.} The model returns only numbers in one \texttt{CHART:} line; the server puts exact task counts in the prompt and validates the chart, and the browser draws SVG with \texttt{textContent}, so model text is never run as HTML.
 \end{itemize}
 
 \section{Reflection}
