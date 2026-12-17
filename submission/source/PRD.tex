@@ -191,7 +191,7 @@ Deployment & GitHub $\rightarrow$ Vercel auto-deploy & Every push is deployed\\
 \item Only the 12 most recent messages are sent, earlier charts included, so ``make it a pie chart'' works. Settings: temperature 0.4, low reasoning effort, 25-second timeout.
 \end{itemize}
 
-\textbf{Security and error handling.} The Groq key exists only in Vercel environment variables, and the AI function refuses calls coming from other websites (origin check). Input is size-checked on the server (field lengths, date format, 12 messages of at most 2000 characters). Rate-limited calls retry with exponential backoff; if a call still fails the chat shows a retry button. All non-AI features keep working without the AI.
+\textbf{Security and error handling.} The Groq key exists only in Vercel environment variables, and the AI function refuses calls from pages on other websites (browser origin check). Input is size-checked on the server (field lengths, date format, 12 messages of at most 2000 characters). Rate-limited calls retry with exponential backoff; if a call still fails the chat shows a retry button. All non-AI features keep working without the AI.
 
 \textbf{Algorithms inside the app} (hand-written in \texttt{js/engine/}, tested by \texttt{npm test}).
 \begin{center}\small
