@@ -13,7 +13,7 @@ import { LRUCache, backoffDelay, withRetry } from '../js/engine/net.js';
 import { astar } from '../js/engine/astar.js';
 import { fnv1a } from '../js/engine/hash.js';
 import { priorityScore, planOrder, parseTask, packDay, hhmm } from '../js/engine/tasks.js';
-import { validate, buildSystemPrompt, replyLanguage, toPlainText, taskCharts } from '../api/ai.js';
+import { validate, buildSystemPrompt, replyLanguage, toPlainText, taskCharts, parseChart } from '../api/ai.js';
 
 // Korean and English dictionaries have the same keys.
 assert.deepEqual(Object.keys(dict.ko).sort(), Object.keys(dict.en).sort(), 'ko/en keys differ');
@@ -54,7 +54,7 @@ assert.match(prompt, /2027-06-15 \(Tuesday, 189 days from today\)/);
 assert.equal(replyLanguage('이번 주에 뭐 해야 해?'), 'Korean');
 assert.equal(replyLanguage('What should I do tonight?'), 'English');
 assert.match(buildSystemPrompt(ok.office, ok.today, 'Korean'), /Reply ONLY in Korean/);
-assert.match(buildSystemPrompt(ok.office, ok.today), /text bar chart/);
+assert.match(buildSystemPrompt(ok.office, ok.today), /CHART: \{/);
 
 assert.equal(toPlainText('**Plan**\n  * step\n- item\n## Title\n2 * 3 = 6'), 'Plan\n  • step\n• item\nTitle\n2 * 3 = 6');
 assert.equal(toPlainText('Code:\n```python\nprint(1)\n```\nDone'), 'Code:\nprint(1)\nDone');
@@ -168,6 +168,13 @@ for (const o of buildSamples()) {
 }
 
 console.log('All checks passed');
-assert.equal(taskCharts([{ done: true }, { done: false, due: '2026-12-20' }, { done: false, due: '2026-12-20' }]),
-  'Done vs open tasks:\nDone  ██████████ 1\nOpen  ████████████████████ 2\nOpen tasks per due date:\n2026-12-20  ████████████████████ 2');
-console.log('taskCharts ok');
+assert.equal(taskCharts([{ done: true }, { done: false, due: '2026-12-20' }, { done: false, due: '2026-12-20' }]), 'Done: 1, Open: 2. Open tasks per due date: 2026-12-20: 2');
+{
+  const r = parseChart('Here.\nCHART: {"type":"line","title":"CPI","unit":"%","labels":["2021","2022"],"values":[2.5,"5.1"]}\nUp.');
+  assert.deepEqual(r, { text: 'Here.\nUp.', chart: { type: 'line', title: 'CPI', unit: '%', labels: ['2021', '2022'], values: [2.5, 5.1] } });
+  assert.equal(parseChart('CHART: {"type":"pie","labels":["a","b"],"values":[-1,2]}').chart, null); // negative pie slice
+  assert.equal(parseChart('CHART: {"type":"bar","labels":["a"],"values":[1]}').chart, null); // too few items
+  assert.equal(parseChart('CHART: {broken').chart, null);
+  assert.equal(parseChart('no chart here').text, 'no chart here');
+}
+console.log('chart spec ok');

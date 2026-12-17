@@ -209,7 +209,7 @@ input:focus, textarea:focus { outline: 3px solid #ffd34d; }
 .back-link:hover { background: #ffe2a3; }
 .hud-progress { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 200px; font-size: 0.85rem; }
 
-.office-layout { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; align-items: start; }
+.office-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
 
 .scene {
   --wall: #ffe8c7;
@@ -351,10 +351,21 @@ li.empty, p.empty { border: none !important; color: var(--muted); font-size: 0.9
   display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
   padding: 10px 12px; border: 2px solid var(--ink); border-radius: 10px; background: #e6f6ff;
 }
-.chat-ctx {
-  margin: 0; padding: 6px 10px; font-size: 0.82rem; color: var(--muted); background: var(--hl); border-radius: 8px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.brief {
+  padding: 8px 10px; border: 2px solid var(--ink); border-radius: 10px; background: #e6f6ff;
+  font-size: 0.85rem; line-height: 1.5;
 }
+.brief-text { white-space: pre-line; }
+.brief-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.msg .chart { display: block; width: 100%; min-width: 240px; max-width: 360px; margin: 6px 0; background: #fffaf0; border: 1px solid var(--line); border-radius: 8px; }
+.chart .chart-title { font-size: 11px; font-weight: 700; fill: var(--ink); }
+.chart .tick { font-size: 9px; fill: var(--muted); }
+.chart .legend { font-size: 10px; fill: var(--ink); }
+.chart .val { font-size: 9px; font-weight: 700; fill: var(--ink); }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .line { fill: none; stroke: #3d8bff; stroke-width: 2.5; }
+.chart .dot { fill: #fff; stroke: #3d8bff; stroke-width: 2; }
+.chart .slice { stroke: #fff; stroke-width: 1.5; }
 .starters { display: flex; gap: 6px; flex-wrap: wrap; }
 .clear-chat { justify-self: end; }
 .todo-list li.next { background: var(--hl); border-radius: 8px; }
@@ -470,8 +481,8 @@ table.fsm { border-collapse: collapse; font-size: 0.78rem; width: 100%; }
 
 /* Desktop: the panel keeps a fixed height and scrolls inside, so switching tabs does not make the page jump. */
 @media (min-width: 801px) {
-  /* The scene is 1.25x the panel's width at 16:11, so this ratio makes the panel exactly as tall; content scrolls inside. */
-  .panel { aspect-ratio: 1 / 0.86; min-height: 380px; }
+  /* The panel is the workspace: it fills the screen height so the chat and charts have room; content scrolls inside. */
+  .panel { height: clamp(480px, calc(100vh - 170px), 780px); }
   .panel-body { overflow-y: auto; min-height: 0; }
   .panel-body > :not(.chat-log) { flex-shrink: 0; }
   .dock { position: sticky; bottom: -14px; padding-bottom: 14px; } /* input stays reachable while the list scrolls */

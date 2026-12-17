@@ -1,4 +1,5 @@
 import { initPage, el, toast, ddayText } from './common.js';
+import { chartEl } from './chart.js';
 import { t, tx } from './i18n.js';
 import { load, save, uid, progress, THEMES } from './store.js';
 import { advisorSVG, propSVG, FLOOR } from './sprites.js';
@@ -25,6 +26,7 @@ let moodTimer;
 let lastError = null; // i18n key of the last AI error, if any
 let draft = ''; // unsent chat text, kept across re-renders
 let freeMin = 120;
+let bubbleNote = null; // a specific line for the next celebration, e.g. what to do next
 let startAt = null; // today's plan start, minutes after midnight; null = now rounded up to :00/:30
 
 function persist() {
@@ -35,7 +37,9 @@ function persist() {
 // ---------- Advisor state machine ----------
 function paintMood() {
   document.querySelector('.obj-advisor').dataset.state = mood;
-  document.getElementById('bubble').textContent = t(`fsm.${mood}`);
+  const next = mood === 'idle' && planOrder(office, today()).order[0];
+  document.getElementById('bubble').textContent =
+    mood === 'celebrate' && bubbleNote ? bubbleNote : next ? t('fsm.idleNext', { task: tx(next.text) }) : t(`fsm.${mood}`);
 }
 
 function send(event) {
@@ -157,20 +161,43 @@ function renderPanel() {
 }
 
 // ---------- Advisor (AI chat) ----------
+// The advisor speaks first: today's status, computed locally, with shortcuts to act on it.
+function briefing() {
+  const day = today();
+  const next = planOrder(office, day).order[0];
+  const open = office.todos.filter((x) => !x.done);
+  const overdue = open.filter((x) => x.due && x.due < day);
+  const fc = office.deadline && open.length ? forecast(office.todos, day) : null;
+  const diff = fc?.finish ? dayNum(office.deadline) - dayNum(fc.finish) : null;
+  const lines = [
+    t('brief.status', { dday: ddayText(office.deadline) || t('office.noDeadline'), pct: progress(office) }),
+    next && t('brief.next', { task: tx(next.text) }),
+    overdue.length && t('brief.overdue', { n: overdue.length, names: overdue.map((x) => tx(x.text)).join(', ') }),
+    diff !== null && (diff > 0 ? t('wb.fcEarly', { n: diff }) : diff < 0 ? t('wb.fcLate', { n: -diff }) : t('wb.fcOnDay')),
+    !office.todos.length ? t('brief.empty') : !open.length && t('brief.allDone'),
+  ].filter(Boolean);
+  return el(
+    'div',
+    { className: 'brief', title: t('chat.knows', { goal: tx(office.goal) || '—', prefs: tx(office.preferences) || '—' }) },
+    el('div', { className: 'brief-text', textContent: lines.join('\n') }),
+    el(
+      'div',
+      { className: 'brief-actions' },
+      el('button', { type: 'button', className: 'mini-btn', textContent: t('brief.toTasks'), onclick: () => openTab('memo') }),
+      el('button', { type: 'button', className: 'mini-btn', textContent: t('brief.toPlan'), onclick: () => openTab('whiteboard') })
+    )
+  );
+}
+
 function renderAdvisor() {
   const thinking = mood === 'thinking';
-  body.append(
-    el('p', {
-      className: 'chat-ctx',
-      title: t('chat.knowsTitle'),
-      textContent: t('chat.knows', { goal: tx(office.goal) || '—', prefs: tx(office.preferences) || '—' }),
-    })
-  );
+  body.append(briefing());
   const log = el('div', { className: 'chat-log' });
   if (!office.chat.length) log.append(el('div', { className: 'msg assistant' }, el('div', { textContent: t('chat.greeting') })));
   office.chat.forEach((m) => {
     const bubble = el('div', { className: `msg ${m.role}` }, el('div', { textContent: tx(m.content) }));
-    if (m.role === 'assistant') {
+    if (['bar', 'line', 'pie'].includes(m.chart?.type) && Array.isArray(m.chart.labels) && Array.isArray(m.chart.values)) bubble.insertBefore(chartEl(m.chart), bubble.firstChild.nextSibling);
+    if (m.role === 'assistant' && tx(m.content)) {
       const text = tx(m.content);
       const pinned = office.whiteboard.some((p) => tx(p) === text);
       bubble.append(
@@ -224,10 +251,9 @@ function renderAdvisor() {
     submit(input.value.trim());
   };
   const dock = el('div', { className: 'dock' });
-  // Starter questions until the user has asked something: one click gets a real answer.
-  if (!office.chat.some((m) => m.role === 'user')) {
-    dock.append(el('div', { className: 'starters' }, ...['chat.s1', 'chat.s2', 'chat.s3'].map((k) => el('button', { type: 'button', className: 'mini-btn', textContent: t(k), onclick: () => submit(t(k)) }))));
-  }
+  // One-click questions: a chart request is always there.
+  const starters = office.chat.some((m) => m.role === 'user') ? ['chat.s4', 'chat.s2', 'chat.s3'] : ['chat.s1', 'chat.s2', 'chat.s4'];
+  dock.append(el('div', { className: 'starters' }, ...starters.map((k) => el('button', { type: 'button', className: 'mini-btn', textContent: t(k), disabled: thinking, onclick: () => submit(t(k)) }))));
   dock.append(form);
   if (office.chat.length > 1) {
     dock.append(
@@ -264,7 +290,7 @@ async function ask() {
         async () => {
           const res = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
           const data = await res.json().catch(() => ({}));
-          if (res.ok && data.reply) return data.reply;
+          if (res.ok && (data.reply || data.chart)) return { content: data.reply || '', chart: data.chart || null };
           const err = new Error(res.status === 429 ? 'err.rate' : 'err.ai');
           err.retry = res.status === 429 || res.status >= 502; // bad input or missing key will not fix itself
           throw err;
@@ -273,7 +299,7 @@ async function ask() {
       );
       cache.set(key, reply);
     }
-    office.chat.push({ role: 'assistant', content: reply });
+    office.chat.push({ role: 'assistant', ...reply });
     persist();
     send('REPLY');
   } catch (err) {
@@ -307,6 +333,8 @@ function taskRow(item, i, { day, next, numOf, openIds, rankOf }) {
       item.done = box.checked;
       if (item.done) {
         item.doneAt = day; // feeds the finish forecast
+        const next = planOrder(office, day).order[0];
+        bubbleNote = next ? t('fsm.doneNext', { done: tx(item.text), next: tx(next.text) }) : t('brief.allDone');
         send('CHEER');
       } else delete item.doneAt;
       persist();

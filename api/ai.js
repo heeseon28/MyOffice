@@ -52,17 +52,35 @@ export const replyLanguage = (text) => (/[\uac00-\ud7a3]/.test(text) ? 'Korean' 
 export const toPlainText = (text) =>
   text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^(\s*)[*-] /gm, '$1• ').replace(/^#{1,6}\s+/gm, '').replace(/^\s*```\w*\s*$\n?/gm, '');
 
-// The model miscounts and misscales bars, so the app draws the charts and the model only copies them.
-const bar = (n, max) => `${'█'.repeat(max ? Math.round((n / max) * 20) : 0)} ${n}`;
+// The model miscounts, so the app counts and states the numbers as facts.
 export function taskCharts(todos) {
   if (!todos.length) return '(no tasks)';
   const done = todos.filter((x) => x.done).length;
-  const rows = [['Done', done], ['Open', todos.length - done]];
   const byDue = {};
   todos.filter((x) => !x.done && x.due).forEach((x) => (byDue[x.due] = (byDue[x.due] || 0) + 1));
-  const due = Object.entries(byDue).sort();
-  const fmt = (list) => list.map(([k, n]) => `${k}  ${bar(n, Math.max(...list.map((r) => r[1])))}`).join('\n');
-  return `Done vs open tasks:\n${fmt(rows)}${due.length ? `\nOpen tasks per due date:\n${fmt(due)}` : ''}`;
+  const due = Object.entries(byDue).sort().map(([d, n]) => `${d}: ${n}`).join(', ');
+  return `Done: ${done}, Open: ${todos.length - done}${due ? `. Open tasks per due date: ${due}` : ''}`;
+}
+
+// The model may add one "CHART: {json}" line; the browser draws it. Model output is untrusted, so validate it.
+export function parseChart(text) {
+  const m = text.match(/^[ \t]*CHART:[ \t]*(\{.*\})[ \t]*(?:\n|$)/m);
+  if (!m) return { text, chart: null };
+  const rest = text.replace(m[0], '').trim();
+  try {
+    const c = JSON.parse(m[1]);
+    const labels = Array.isArray(c.labels) ? c.labels.slice(0, 12).map((x) => String(x).slice(0, 30)) : [];
+    const values = Array.isArray(c.values) ? c.values.slice(0, 12).map(Number) : [];
+    const ok =
+      ['bar', 'line', 'pie'].includes(c.type) &&
+      labels.length >= 2 &&
+      labels.length === values.length &&
+      values.every(Number.isFinite) &&
+      (c.type !== 'pie' || (values.every((v) => v >= 0) && values.some((v) => v > 0)));
+    return { text: rest, chart: ok ? { type: c.type, title: str(c.title, 80), unit: str(c.unit, 12), labels, values } : null };
+  } catch {
+    return { text: rest, chart: null };
+  }
 }
 
 export function buildSystemPrompt(office, today, language = 'English') {
@@ -80,7 +98,7 @@ export function buildSystemPrompt(office, today, language = 'English') {
     `- Cabinet notes most relevant to the question: ${office.cabinet.length ? office.cabinet.join(' | ') : '(none)'}`,
     `- Planner analysis computed by the app: ${office.insights ? office.insights.replace(/\n/g, ' | ') : '(none)'}`,
     '',
-    'READY-MADE CHARTS (exact, computed by the app)',
+    'TASK DATA (exact counts computed by the app)',
     taskCharts(office.todos),
     '',
     'RULES',
@@ -91,8 +109,9 @@ export function buildSystemPrompt(office, today, language = 'English') {
     '- When suggesting what to do next, follow the recommended task order from the planner analysis unless the user asks otherwise.',
     '- Stay in character as a supportive mentor, but keep role-play light.',
     '- Do what the user asks yourself, right now, in this reply. Never hand the work back (no "try making...", "you could use Excel", "first tell me..."). Only give the user tasks when they ask for advice or a plan.',
-    '- If the user asks for a chart or graph, copy the matching READY-MADE CHARTS above exactly as a text bar chart (translate only the labels), then add one or two lines on what it means. Never redraw or rescale the bars.',
-    '- You have no internet or live data (prices, market moves, news). Never invent numbers; say you cannot see live data and help with what the context has.',
+    '- Be proactive: when the user asks for something, deliver it fully, then end with one short offer of the next concrete thing you can do for them.',
+    '- CHARTS: whenever the user asks for a graph, chart, or visual, or when numbers are easier to see as a picture (any topic: their tasks, study time, budgets, economics, science, comparisons), add exactly one line: CHART: {"type":"bar","title":"...","unit":"...","labels":["A","B"],"values":[1,2]} as one-line JSON, 2-12 items, plain numbers. The app draws it, so never draw text bars yourself. Use "line" for change over time, "pie" for shares of a whole, "bar" to compare items. Write the labels and title in the reply language. After the chart line, give the key takeaway in one or two sentences.',
+    '- Chart numbers about the user\'s tasks must come from TASK DATA. For general knowledge (for example past inflation rates), use well-known approximate figures, put the period and "approx." in the title, and never present them as live or today\'s data. You have no internet: for today\'s prices or news, say so and chart what you do know.',
     '- Use plain text only: no markdown tables, headings, or bold markers.',
     '- If information is missing, make a sensible assumption, say it in one short line, and still answer.',
   ];
@@ -127,9 +146,9 @@ export default async function handler(req, res) {
       return res.status(upstream.status === 429 ? 429 : 502).json({ error: 'AI provider error' });
     }
     const data = await upstream.json();
-    const reply = toPlainText(data.choices?.[0]?.message?.content ?? '').trim();
-    if (!reply) return res.status(502).json({ error: 'Empty AI reply' });
-    return res.status(200).json({ reply });
+    const { text: reply, chart } = parseChart(toPlainText(data.choices?.[0]?.message?.content ?? '').trim());
+    if (!reply && !chart) return res.status(502).json({ error: 'Empty AI reply' });
+    return res.status(200).json({ reply, chart });
   } catch (err) {
     console.error('AI request failed', err);
     return res.status(502).json({ error: 'AI request failed' });
