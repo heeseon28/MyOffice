@@ -45,44 +45,44 @@ Headless Chrome (DevTools protocol) & Automated screenshots and checks at deskto
 \end{center}
 
 \section{Representative Prompts}
-Prompts are quoted exactly as I typed them (in Korean), followed by an English translation and what came out of each.
+The prompts below were written in Korean during development. They are shown here in a more formal wording that keeps the original meaning, followed by an English translation and what came out of each.
 
 \needspace{5\baselineskip}
 \textbf{Prompt 1 --- Choosing the topic.}
-\prompt{ㅇㅋ. 뭔가 신박한데, 뭔가 학생들이 사용하기 좋으면서, 교수들도 활용할 수 있고 이전까진 없었는데, 켄텍 대학생들에게 특화된 무언가의 주제. 어때? CNN, RNN, API 호출 이런거 다 활용하면 좋겠어}
-\emph{``Something new that students would like to use, that professors could use too, that didn't exist before, made for KENTECH students. Ideally it uses CNN, RNN and API calls.''}
+\prompt{학생들이 유용하게 사용할 수 있고 교수님들도 활용할 수 있는, 기존에 없던 KENTECH 학생 맞춤형 서비스 주제를 제안해 주세요. 가능하다면 CNN, RNN, API 호출을 모두 활용하고 싶습니다.}
+\emph{``Please suggest a new service topic tailored to KENTECH students that students would find useful and professors could also use. If possible, I would like it to use CNN, RNN and API calls.''}
 I then asked whether CNN/RNN were required; they were not, so I dropped them instead of forcing them in.
 
 \needspace{5\baselineskip}
 \textbf{Prompt 2 --- Fixing the concept.}
-\prompt{인수인계 컨셉은 버리고. 걍 나만의 사무실 여러개를 만들어주고, 내가 나만의 선호도 혹은 맥락을 제공해주면 그거에 맞춤형으로 조언을 해주는 사무실을 구성해주는 컨셉 어떰?}
-\emph{``Drop the hand-over idea. Just let me make several offices of my own; when I give my preferences or context, the office gives advice tailored to them.''} This became MyOffice.
+\prompt{인수인계 콘셉트는 제외하겠습니다. 대신 사용자가 목표별로 여러 개의 사무실을 만들고, 각 사무실에 선호도와 맥락을 입력하면 그에 맞춘 조언을 제공하는 콘셉트는 어떨까요?}
+\emph{``Let us drop the hand-over concept. Instead, how about a concept where users create several offices, one per goal, and each office gives advice tailored to the preferences and context they enter?''} This became MyOffice.
 
 \needspace{5\baselineskip}
 \textbf{Prompt 3 --- Setting the requirements.}
-\prompt{MyOffice로 ㄱㄱ. 사이트 언어는 한국어 영어 둘다. ai 답변언어는 사용자의 언어에 맞춰서. … 디자인은 직접 만들어봐. … 예시 사무실은 경제 팀, 연구실, 공부방.}
-\emph{``Go with MyOffice. Site in both Korean and English; AI replies in the user's language. Make the design yourself. Sample offices: Economics Team, Research Lab, Study Room.''}
+\prompt{MyOffice로 진행하겠습니다. 사이트는 한국어와 영어를 모두 지원하고, AI 답변은 사용자가 입력한 언어로 제공해 주세요. 디자인은 직접 제작하고, 예시 사무실은 경제 팀, 연구실, 공부방으로 구성해 주세요.}
+\emph{``Let us go with MyOffice. The site should support both Korean and English, and the AI should reply in the language the user writes in. Please create the design yourself, and use an Economics Team, a Research Lab and a Study Room as sample offices.''}
 
 \needspace{5\baselineskip}
 \textbf{Prompt 4 --- Packing in computer science.}
-\prompt{너 노션이랑 다른거 접속할 수 있냐? 거기 보면 여러개의 컴퓨터 사이언스 지식들이 있잖아. 그런거 융합체로 가능한한 고봉밥처럼 눌러담고 싶음. 지식의 집약체 느낌으로. 뭐뭐 채택하면 좋을지 분석해봐.}
-\emph{``Can you read my Notion? There is a lot of CS knowledge there. I want to pack in as much as possible, like a heaping bowl of rice. Analyse what to adopt.''}
+\prompt{제 Notion에 정리된 컴퓨터 과학 수업 노트를 참고할 수 있나요? 그 지식들을 서비스 안에 최대한 풍부하게 녹여 내고 싶습니다. 어떤 개념을 채택하면 좋을지 분석해 주세요.}
+\emph{``Can you refer to the computer science course notes in my Notion? I would like to build as much of that knowledge into the service as possible. Please analyse which concepts are worth adopting.''}
 Result: TF-IDF retrieval, regression forecast, heap, topological sort, scheduling, FSM, LRU cache, A* and hashing, each doing a real job in the app. Concepts with no real job (assembly, SVM, PCA) were rejected on purpose.
 
 \needspace{5\baselineskip}
 \textbf{Prompt 5 --- Reviewing with many agents.}
-\prompt{깐깐한 보조 에이전트 5명을 소환해서 마개조해보도록해. 난잡한 느낌을 없애고 최대한 ux ui를 개선하도록!}
-\emph{``Summon five strict helper agents and overhaul it. Remove the cluttered feel and improve the UX/UI as much as possible.''}
+\prompt{성격이 서로 다른 검토 에이전트 5개를 활용해 서비스를 전면 개선해 주세요. 복잡하고 산만한 느낌을 줄이고, UX/UI를 최대한 개선하는 것이 목표입니다.}
+\emph{``Use five review agents with different perspectives to overhaul the service. The goal is to reduce the cluttered feel and improve the UX/UI as much as possible.''}
 
 \needspace{5\baselineskip}
 \textbf{Prompt 6 --- Making the advisor useful.}
-\prompt{애가 너무 멍청한데? 그래프를 만들어달라 했는데 자꾸 날 뭔가 시키려고 함 \quad…\quad chartgpt 알지? 약간 그런 느낌으로 해야해. 다만 다양한 분야에 있어서 그런 느낌으로 가도록}
-\emph{``It's too dumb. I asked for a graph and it keeps telling me to do things.'' \ldots\ ``You know ChartGPT? It should feel like that, across many topics.''} This led to real charts and the proactive advisor.
+\prompt{그래프를 요청했는데 조언자가 그래프를 직접 만들지 않고 사용자에게 작업을 떠넘기고 있습니다. ChartGPT처럼 다양한 분야의 질문에 대해 직접 차트를 만들어 답하도록 개선해 주세요.}
+\emph{``When asked for a graph, the advisor hands the work back to the user instead of making it. Please improve it so that, like ChartGPT, it answers questions in many fields by drawing the chart itself.''} This led to real charts and the proactive advisor.
 
 \needspace{5\baselineskip}
 \textbf{Prompt 7 --- Less text.}
-\prompt{전반적으로 텍스트양을 줄이고, 아이콘만으로도 직관적으로 사이트 기능을 확인할 수 있도록 할 것}
-\emph{``Reduce the amount of text overall, so the site's functions are clear from icons alone.''} This led to the icon-first interface.
+\prompt{전체적으로 텍스트 양을 줄이고, 아이콘만으로도 사이트의 기능을 직관적으로 파악할 수 있도록 개선해 주세요.}
+\emph{``Please reduce the amount of text overall and make the site's functions clear from icons alone.''} This led to the icon-first interface.
 
 \section{What I Changed or Improved in the AI's Output}
 \begin{itemize}
