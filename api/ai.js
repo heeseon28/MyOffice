@@ -141,9 +141,11 @@ export function buildSystemPrompt(office, today, language = 'English') {
     '- "line" for change over time, "pie" for shares of a whole, "bar" to compare items. Title and labels in the reply language.',
     '- Numbers about the user\'s tasks come only from TASK DATA. For general knowledge use well-known approximate figures with the period and "approx." in the title. You have no internet: never present figures as live or today\'s data.',
     '- You may also add a chart unasked when numbers are clearer as a picture.',
+    '- When you include a chart, do not list its numbers again in the text: give only the one- or two-sentence takeaway.',
     '',
     'FOLLOW-UPS',
-    `- Always end with one last line: NEXT: <follow-up 1> | <follow-up 2> | <follow-up 3>. These are short questions (under 20 characters) the user would want to click next, in ${language}; at least one asks for a chart.`,
+    `- Your reply MUST end with one last line that starts with "NEXT:" and lists 3 short follow-up questions (under 20 characters each) the user would click next, in ${language}, separated by " | ". At least one asks for a chart.`,
+    language === 'Korean' ? '- Example last line: NEXT: 원 그래프로 바꿔줘 | 이번 주 계획 짜줘 | 절약 팁 알려줘' : '- Example last line: NEXT: Make it a pie chart | Plan my week | Tips to save',
   ];
   return lines.join('\n');
 }
