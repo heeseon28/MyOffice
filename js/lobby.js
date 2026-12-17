@@ -1,4 +1,5 @@
-import { initPage, el, ddayText } from './common.js';
+import { initPage, el, ddayText, toast } from './common.js';
+import { buildSamples } from './samples.js';
 import { t, tx } from './i18n.js';
 import { load, save, uid, progress, THEMES } from './store.js';
 import { doorSVG, hairFor } from './sprites.js';
@@ -92,6 +93,15 @@ form.addEventListener('submit', (e) => {
   save(offices);
   dialog.close();
   render();
+});
+
+// Wipes this browser's offices (tasks, chats included) and brings back the three samples.
+document.getElementById('reset-btn').addEventListener('click', () => {
+  if (!confirm(t('lobby.confirmReset'))) return;
+  offices.splice(0, offices.length, ...buildSamples());
+  save(offices);
+  render();
+  toast(t('lobby.resetDone'));
 });
 
 document.getElementById('form-cancel').addEventListener('click', () => dialog.close());

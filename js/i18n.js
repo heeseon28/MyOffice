@@ -18,6 +18,9 @@ export const dict = {
     'lobby.new': '+ 새 사무실',
     'lobby.edit': '수정',
     'lobby.delete': '삭제',
+    'lobby.reset': '🔄 처음 상태로',
+    'lobby.confirmReset': '내 사무실·할 일·대화를 모두 지우고 샘플로 되돌릴까요? 되돌릴 수 없어요.',
+    'lobby.resetDone': '처음 상태로 돌렸어요',
     'lobby.confirmDelete': '삭제할까요? (할 일·대화 포함)',
 
     'form.newTitle': '새 사무실 만들기',
@@ -229,6 +232,9 @@ export const dict = {
     'lobby.new': '+ New office',
     'lobby.edit': 'Edit',
     'lobby.delete': 'Delete',
+    'lobby.reset': '🔄 Start over',
+    'lobby.confirmReset': 'Delete all your offices, tasks and chats and restore the samples? This cannot be undone.',
+    'lobby.resetDone': 'Back to the start',
     'lobby.confirmDelete': 'Delete? (tasks and chat too)',
 
     'form.newTitle': 'New office',

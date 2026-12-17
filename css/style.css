@@ -546,3 +546,4 @@ table.fsm { border-collapse: collapse; font-size: 0.78rem; width: 100%; }
 body { overflow-x: clip; } /* shortcut: hides a 4px overflow of hero cards at 390px; fix the card widths if it shows up elsewhere */
 .ai-chart { margin: 6px 0; }
 .ai-chart figcaption { font-size: 0.72rem; color: var(--muted); }
+.page-head:has(.reset-btn) { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
