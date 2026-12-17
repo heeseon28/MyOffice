@@ -5,7 +5,7 @@
 
 - **Live demo**: https://myoffice-sand.vercel.app
 - **Repository**: https://github.com/heeseon28/MyOffice
-- **PRD and AI development report**: [PRD.pdf](PRD.pdf) (source: [PRD.md](PRD.md), report in section 10)
+- **Submission documents** (folder [`submission/`](submission/)): [PRD](submission/01_PRD.pdf) · [AI development report](submission/02_AI_Development_Report.pdf) · LaTeX sources in `submission/source/`
 - Introduction to AI Programming · 2026 Fall · Assignment 3
 
 ## Overview

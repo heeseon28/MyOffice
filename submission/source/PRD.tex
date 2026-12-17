@@ -1,0 +1,251 @@
+% Product Requirements Document. Build: latexmk -xelatex PRD.tex
+\documentclass[11pt,a4paper]{article}
+\input{style}
+\hypersetup{pdftitle={MyOffice - Product Requirements Document},pdfauthor={Heeseon Yoo}}
+
+\begin{document}
+\doctitle{MyOffice}{Your pixel mini offices, each with an AI advisor that remembers your context}{Product Requirements Document}
+
+{\small\color{muted}First draft 2026-12-07 (written before any code)\quad|\quad Final version 2026-12-17 (v4.0)}
+
+\section*{Summary}
+MyOffice is a web service where a student builds one small pixel-art \key{office} for each goal: a team project, a research lab, an exam. Each office stores its goal, deadline, preferences and notes. The \key{AI advisor} living in that office answers with this context, in the language the user writes in, draws \key{charts} on request, and speaks first with a short briefing. Advice does not disappear into a chat log: it becomes pinned plans and checkable tasks with a progress bar.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}P{5.2cm}Y@{}}
+\toprule
+\textbf{Problem with general chatbots} & \textbf{How MyOffice answers it}\\
+\midrule
+The situation must be explained again in every new chat & Each office keeps its context and sends it with every question\\
+Advice for different goals gets mixed in one long history & Moving between offices switches the context\\
+Advice stays as text and rarely turns into action & Answers are pinned to the Plan tab; tasks get a checklist, a forecast and today's plan\\
+Numbers are hard to read in prose & The advisor returns bar, line and pie charts for any topic\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Product Overview}
+\textbf{Problem.} University students often work on several things at once: a team project, a research lab and their own studying. General-purpose AI chatbots help, but users must re-explain their situation every time, advice for different goals gets mixed together, and advice rarely turns into action.
+
+\textbf{Solution.}
+\begin{enumerate}
+\item The user creates an \key{office for each goal} with a goal, deadline and preferences (for example ``morning person'', ``keep answers short'', ``beginner in Python'').
+\item Inside the office an \key{AI advisor character} answers using that office's saved context, in the language the user writes in (Korean or English).
+\item Useful advice is \key{pinned to the Plan tab}, tasks go on the \key{Tasks tab} with a progress bar, and the advisor can \key{draw charts} (bar, line, pie) for any topic.
+\item The advisor is \key{proactive}: it opens with a briefing (next task, overdue tasks, finish forecast) and suggests three follow-up questions after every answer.
+\end{enumerate}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}P{5.2cm}Y@{}}
+\toprule
+\textbf{What makes it different} & \textbf{Benefit}\\
+\midrule
+Persistent context per office & No need to re-explain the situation\\
+Advice becomes objects in the office & Plans and tasks stay visible and trackable\\
+Moving between offices = switching context & Goals stay separated and easy to manage\\
+A cute game-like world & Planning feels like playing instead of a chore\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Target Users}
+\textbf{Primary users:} KENTECH undergraduate students who manage several goals at once. Korean and international students can both use it, because the whole interface switches between \key{Korean and English}.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}P{2.9cm}P{2.6cm}YY@{}}
+\toprule
+\textbf{User type} & \textbf{Example office} & \textbf{Needs} & \textbf{Pain points}\\
+\midrule
+Team project member & Economics Team & Meeting agendas, role splitting, schedule checks & Team context is scattered across chats; hard to track who does what\\
+Research student & Research Lab & Weekly planning, next research steps & A long project is hard to plan; earlier discussions are forgotten\\
+Self-studying student & Study Room & A study plan that fits the remaining days & Generic tips that ignore personal habits\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Usage scenario.} A student opens MyOffice a few times a week, enters the office for the current goal, reads the advisor's briefing, checks the Tasks and Plan tabs, and asks what to do next.
+
+\section{Project Goals}
+\begin{enumerate}
+\item \key{Quick setup}: a new office can be created and entered within 3 minutes.
+\item \key{Try without input}: visitors, including graders, can explore three pre-loaded sample offices without typing anything.
+\item \key{Context-aware AI}: the same question asked in two offices gets two different, fitting answers.
+\item \key{Bilingual}: all interface text switches between Korean and English, and the AI replies in the user's language.
+\item \key{Persistent data}: offices, tasks and chats remain after a refresh or reopening the browser.
+\item \key{Mobile support}: all core features work on a phone screen.
+\item \key{Deployment}: deployed on Vercel and publicly reachable by 2026-12-17.
+\end{enumerate}
+
+\section{Core User Scenarios}
+\subsection*{Scenario A --- A weekly plan in the Research Lab}
+\begin{enumerate}
+\item Jiwoo, a third-year student, opens MyOffice and clicks \textbf{New office} in the Lobby.
+\item She enters the name \emph{Research Lab}, the goal \emph{Build a battery-life prediction model and write the final report}, the deadline \emph{2027-06-15} and the preferences \emph{morning person, keep answers short, beginner in Python}.
+\item A new door appears in the Lobby. She enters the office; the advisor greets her with a briefing.
+\item She asks in Korean ``이번 주에 뭐 해야 해?'' (``What should I do this week?''). The advisor answers in Korean with a short, beginner-friendly weekly plan that respects her deadline and morning habit.
+\item She pins the plan to the Plan tab and adds three tasks on the Tasks tab, using the star, calendar and timer buttons for importance, due date and time.
+\item She checks off one task: the progress bar moves from 0\% to 33\%, and the advisor says which task is next.
+\item She asks ``진행 상황 그래프로 보여줘'' (``Show my progress as a chart'') and gets a bar chart with three follow-up questions.
+\end{enumerate}
+
+\subsection*{Scenario B --- Switching context to the Economics Team}
+\begin{enumerate}
+\item The next day Jiwoo enters her \emph{Economics Team} office, whose goal is \emph{Finish the team presentation on inflation} and whose Notes tab holds each member's role.
+\item She asks the same question: ``What should I do this week?''
+\item This time the advisor answers with team tasks based on the presentation date and her saved role, without mixing in anything about her research.
+\end{enumerate}
+
+\section{Feature List}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{0.75cm}P{3.1cm}Yp{1.75cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Feature} & \textbf{Description} & \textbf{Priority}\\
+\midrule
+F1 & Office management & Create, edit and delete offices with name, goal, deadline and preferences & \key{Must}\\
+F2 & Lobby & All offices as doors in a building; click to enter & \key{Must}\\
+F3 & Pixel office scene & Clicking an object (advisor, desk, whiteboard, cabinet) opens its tab (Chat, Tasks, Plan, Notes); objects show live count badges & \key{Must}\\
+F4 & AI advisor & Chat that receives the office's context with every question and replies in the user's language & \key{Must}\\
+F5 & Tasks tab & Checklist with a progress bar; click a task to edit it & \key{Must}\\
+F6 & Sample offices & Economics Team, Research Lab, Study Room, pre-loaded & \key{Must}\\
+F7 & Language toggle & All interface text in Korean or English; the choice is remembered & \key{Must}\\
+F8 & Plan tab & Finish-forecast chart, today's plan and pinned AI answers; D-day in the header & Should\\
+F9 & Notes tab & Notes and links; the most relevant ones go into the AI's context & Should\\
+F10 & Character movement & Click an object and your character walks there around the furniture (A* search) & Nice\\
+F11 & Office themes & Four theme colours; a new advisor's look is generated from the office name (hash) & Nice\\
+F12 & Smart note retrieval & Only the notes most similar to the question are sent to the AI (TF-IDF + cosine similarity) & Should\\
+F13 & Task planning & Importance, due date, time estimate and dependencies per task; ``Next task'' from a priority queue; dependency-aware order (topological sort) & Should\\
+F14 & Finish forecast & Predicts the finish date from past progress (linear regression) and compares it with the deadline & Should\\
+F15 & Today's plan & Fills today's free time in the recommended order; the Engine Room compares it with EDF & Should\\
+F16 & States, cache, undo & Advisor reacts through a finite state machine; an identical request in a session comes from an LRU cache; failed calls retry with backoff; deleted tasks, notes and pins can be undone & Nice\\
+F17 & Engine Room page & Every algorithm above running live on an office's data, with the course it comes from & Should\\
+F18 & AI charts & The advisor returns a chart spec; the server validates it and the browser draws a bar, line or pie chart (SVG) labelled ``AI estimate'' & Should\\
+F19 & Proactive advisor & Briefing card (next task with one-tap done, overdue tasks, forecast) and three AI-suggested follow-up questions & Should\\
+F20 & Icon-first interface & Icons for navigation, tabs and actions; every icon keeps a text label for hover and screen readers & Nice\\
+F21 & Start over & A Lobby button deletes this browser's data and restores the samples, after confirmation & Nice\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}P{3.1cm}P{3.1cm}Y@{}}
+\toprule
+\textbf{Sample office} & \textbf{Advisor} & \textbf{Context}\\
+\midrule
+Economics Team & Team leader & Team presentation on inflation, member roles, meeting schedule\\
+Research Lab & Senior researcher & Graduation research project, weekly progress, lab rules\\
+Study Room & Tutor & Final exam subjects, exam dates, preferred study style\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Page Structure}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}P{2.3cm}P{2.9cm}Y@{}}
+\toprule
+\textbf{Page} & \textbf{Path} & \textbf{Main contents}\\
+\midrule
+Home & \texttt{/} & Tagline, three icon steps (Create, Ask, Do), ``Try a sample'' and ``My office'' buttons\\
+Lobby & \texttt{/lobby} & One door per office, New office form, edit and delete icons, Start over button\\
+Office & \texttt{/office?id=...} & Pixel office scene; tabs for Chat (AI advisor), Tasks, Plan and Notes\\
+Engine Room & \texttt{/engine} & Live demos of the algorithms inside MyOffice, run on the selected office\\
+Guide & \texttt{/about} & How to use MyOffice in three lines, FAQ, credits\\
+\bottomrule
+\end{tabularx}
+\end{center}
+A Korean/English toggle sits in the top bar of every page.
+
+\textbf{User flow.} Home $\rightarrow$ Lobby $\rightarrow$ (create or choose an office) $\rightarrow$ Office $\rightarrow$ back to Lobby. Inside an office: read the briefing $\rightarrow$ ask, or tap a follow-up $\rightarrow$ pin the answer to Plan $\rightarrow$ add tasks $\rightarrow$ check them off.
+
+\section{Technical Requirements}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}P{2.6cm}P{5.2cm}Y@{}}
+\toprule
+\textbf{Area} & \textbf{Technology} & \textbf{Reason}\\
+\midrule
+Frontend & HTML, CSS, JavaScript (ES modules, no build tools) & Simple structure; every line can be explained\\
+Pixel art & Drawn in code as SVG; no external image assets & Original artwork with no licence issues\\
+Storage & Browser \texttt{localStorage} & Personal service, so no server database is needed\\
+Languages & Korean/English dictionary in JavaScript & Bilingual interface without extra libraries\\
+AI & Groq API, \texttt{openai/gpt-oss-20b} & Free tier and fast responses\\
+AI call path & Vercel serverless function \texttt{api/ai.js} & The API key never reaches the browser\\
+Deployment & GitHub $\rightarrow$ Vercel auto-deploy & Every push is deployed\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Data model} (JSON in \texttt{localStorage}).
+\begin{itemize}
+\item Key \texttt{myoffice.offices.v1}: list of \texttt{\{id, name, goal, deadline, preferences, theme, advisor:\{name, hair\}, todos[], whiteboard[], cabinet[], chat[]\}}.
+\item \texttt{todos[]}: \texttt{\{id, text, done, doneAt, importance, due, est, deps[]\}}.
+\item \texttt{chat[]}: \texttt{\{role, content, chart?, next?\}}, where \texttt{chart} = \texttt{\{type, title, unit, labels[], values[]\}} and \texttt{next} holds follow-up questions.
+\item Sample offices store text as \texttt{\{ko, en\}} so they switch language; key \texttt{lang} is \texttt{"ko"} or \texttt{"en"}.
+\item Loading repairs damaged entries instead of wiping all data.
+\end{itemize}
+
+\textbf{How the AI uses context.}
+\begin{itemize}
+\item Each request builds a system prompt from the goal, the deadline (weekday and days left computed on the server), preferences, advisor role, tasks with due dates, pinned plans, the three most relevant notes, exact task counts and the planner's recommended order and forecast.
+\item The server detects the language of the user's message and tells the model to reply only in that language.
+\item Prompt rules: do the work instead of handing it back; keep answers short (about 80 words); add one \texttt{CHART:} line when a chart helps; end with a \texttt{NEXT:} line of three follow-up questions.
+\item The server parses and validates \texttt{CHART:} and \texttt{NEXT:}; the browser re-checks stored charts and never inserts model output as HTML.
+\item Only the 12 most recent messages are sent, earlier charts included, so ``make it a pie chart'' works. Settings: temperature 0.4, low reasoning effort, 25-second timeout.
+\end{itemize}
+
+\textbf{Security and error handling.} The Groq key exists only in Vercel environment variables. Input is size-checked on the server (field lengths, date format, 12 messages of at most 2000 characters). Rate-limited calls retry with exponential backoff; if a call still fails the chat shows a retry button. All non-AI features keep working without the AI.
+
+\textbf{Algorithms inside the app} (hand-written in \texttt{js/engine/}, tested by \texttt{npm test}).
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}P{5.4cm}Y@{}}
+\toprule
+\textbf{Concept} & \textbf{Where it is used}\\
+\midrule
+TF-IDF + cosine similarity (k-nearest neighbours) & Picks the three notes most relevant to each question for the prompt\\
+Least-squares linear regression & Forecasts the finish date from completed tasks\\
+Binary heap (priority queue) & ``Next task'': score = importance $\times$ urgency\\
+Topological sort (Kahn's algorithm) & Task order that respects dependencies; detects cycles\\
+Priority scheduling vs.\ EDF & Today's plan; the Engine Room compares it with Earliest Deadline First\\
+Finite state machine & Advisor states: idle, thinking, talking, celebrate, error\\
+LRU cache, exponential backoff & Reuses the answer to an identical request; retries failed calls\\
+A* search & The character walks around the furniture\\
+FNV-1a hash & A stable advisor look from the office name\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Known limitations.} Data lives only in the current browser (no login, no sync). The AI has no internet access, so chart figures about the world come from the model's memory and are labelled as estimates. Undo covers tasks, notes and pins until reload; deleting an office cannot be undone. \texttt{/api/ai} has no per-user rate limit and relies on the provider's free-tier limits.
+
+\section{Design Requirements}
+\begin{itemize}
+\item \key{Visual style}: a bright, cute side-view 2D pixel RPG look; offices are small rooms with chibi characters and rounded furniture. All artwork is original and drawn in code.
+\item \key{Colours}: sky-blue background, warm wood floors, soft pastel furniture; one accent colour (orange) for buttons, progress bars and highlights.
+\item \key{Windows}: game-style panels with rounded corners, thick borders and a title bar.
+\item \key{Characters}: each advisor is a chibi character with a speech bubble that names the next task.
+\item \key{Typography}: a pixel font (Galmuri) for titles and labels; a readable font for body text and chat.
+\item \key{Feedback}: objects glow on hover, tabs underline the current panel, toasts confirm actions, and deletions can be undone.
+\item \key{Layout}: on desktop the scene is on the left and the tab panel on the right; on mobile the scene is on top.
+\item \key{Navigation}: a top bar (Home, Lobby, Engine Room, Guide, KO/EN) on every page, icon-only on phones, and a back button in each office.
+\item \key{Icon-first, little text}: actions are icons (send, pin, clear, add, edit, done, quick-add); every icon keeps its name as a tooltip and an accessible label.
+\end{itemize}
+\textbf{UX principles.} (1) The office remembers, so the user does not repeat themselves. (2) Advice becomes something visible: a plan, a task or a chart. (3) New visitors understand the service within one click through the sample offices. (4) Planning should feel like playing.
+
+\section{Milestones}
+The plan spread the work over ten days. With AI assistance the core was built on the first day, so the actual dates are earlier; each step is visible in the git history.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{1.3cm}p{1.3cm}P{3.9cm}Y@{}}
+\toprule
+\textbf{Planned} & \textbf{Actual} & \textbf{Milestone} & \textbf{Completion criteria}\\
+\midrule
+12/08 & 12/07 & PRD complete & First draft of this document, before any code\\
+12/10 & 12/07 & First prototype & Home, Lobby, Office and Guide pages; offices in \texttt{localStorage}; KO/EN toggle (commit \texttt{b1ae80c})\\
+12/12 & 12/07 & Office features & Pixel scene, tasks, plan and notes working\\
+12/14 & 12/07 & AI integration and first deploy & Context-aware advisor on Vercel (\texttt{d3a2459}, \texttt{00edcac})\\
+--- & 12/07 & CS engine and Engine Room (added scope) & Algorithms with tests (\texttt{9c2fd69}); UX review pass (\texttt{1e537a5})\\
+12/16 & 12/17 & Finishing & AI charts, proactive advisor, icon-first UI, QA fixes, Start over (\texttt{164cfb0}--\texttt{ef7622a})\\
+12/17 & 12/17 & Submission & PRD, AI development report, GitHub and Vercel links\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The AI development report is submitted as a separate document.
+\end{document}

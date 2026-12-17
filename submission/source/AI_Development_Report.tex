@@ -1,0 +1,131 @@
+% AI development report. Build: latexmk -xelatex AI_Development_Report.tex
+\documentclass[11pt,a4paper]{article}
+\input{style}
+\hypersetup{pdftitle={MyOffice - AI Development Report},pdfauthor={Heeseon Yoo}}
+
+\begin{document}
+\doctitle{MyOffice}{How AI tools were used to plan, build, test and fix the service}{AI Development Report}
+
+\section*{Summary}
+MyOffice was built with an AI coding agent from the first idea to the deployed site. I decided \emph{what} to build and judged the results; the AI wrote the PRD drafts, all code and tests, and ran reviews. The work happened in two sessions (12/07 and 12/17, KST) and every step is recorded in the git history. The most important human decisions were steering the topic away from forced CNN/RNN use, insisting that the advisor \emph{do} the work (real charts instead of instructions), and cutting text in favour of icons. Fourteen problems found along the way, and their fixes, are listed in Section~5.
+
+\section{AI Tools Used}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}P{4.6cm}Y@{}}
+\toprule
+\textbf{Tool} & \textbf{What it was used for}\\
+\midrule
+\key{Claude Code} (Anthropic, Claude Opus model) & Main coding agent: read the handout, proposed topics, wrote the PRD and all code, ran tests, committed and pushed\\
+Claude Code sub-agents & Parallel reviewers in three rounds of five: UX, copy, AI behaviour, accessibility, QA, grading, security, documentation, deployment\\
+Claude in Chrome & Opened the live site in a real browser, clicked through offices, asked the advisor questions and read the answers\\
+Notion connector & Read my own course notes (Machine Learning, Discrete Math, Computer Organization, Data Structures) to choose the CS concepts in the app\\
+Context7 & Checked current Groq API documentation, e.g.\ the \texttt{reasoning\_effort} parameter\\
+Headless Chrome (DevTools protocol) & Automated screenshots and checks at desktop and phone sizes\\
+\key{Groq API}, \texttt{openai/gpt-oss-20b} & The AI inside the product: the office advisor\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Tasks AI Helped With}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{1.6cm}P{4.4cm}Y@{}}
+\toprule
+\textbf{When} & \textbf{Task} & \textbf{Result}\\
+\midrule
+12/07 & Read the handout, brainstorm topics & A checklist of deliverables; two rounds of topic ideas narrowed to MyOffice\\
+12/07 & PRD draft & Sections 1--9 written before any code\\
+12/07 & First build and deploy & Five pages, pixel art drawn as SVG in code, KO/EN dictionary, Vercel function (\texttt{b1ae80c}--\texttt{00edcac})\\
+12/07 & CS engine from my course notes & Nine algorithms in \texttt{js/engine/} with unit tests, plus the Engine Room page (\texttt{9c2fd69})\\
+12/07 & First review round (5 agents) & Calmer layout, one consistent task order (\texttt{1e537a5})\\
+12/17 & Advisor upgrade & Real charts, follow-up questions, proactive briefing (\texttt{164cfb0}--\texttt{0522095})\\
+12/17 & Second review round (5 agents) & Icon-first interface, less text, bug fixes (\texttt{5956eb4}, \texttt{5d66f74})\\
+12/17 & Final audit (5 agents) & Grading, first-time user, security, docs and deployment checks; this report\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Representative Prompts}
+Prompts are quoted exactly as I typed them (in Korean), followed by an English translation and what came out of each.
+
+\needspace{5\baselineskip}
+\textbf{Prompt 1 --- Choosing the topic.}
+\prompt{ㅇㅋ. 뭔가 신박한데, 뭔가 학생들이 사용하기 좋으면서, 교수들도 활용할 수 있고 이전까진 없었는데, 켄텍 대학생들에게 특화된 무언가의 주제. 어때? CNN, RNN, API 호출 이런거 다 활용하면 좋겠어}
+\emph{``Something new that students would like to use, that professors could use too, that didn't exist before, made for KENTECH students. Ideally it uses CNN, RNN and API calls.''}
+I then asked whether CNN/RNN were required; they were not, so I dropped them instead of forcing them in.
+
+\needspace{5\baselineskip}
+\textbf{Prompt 2 --- Fixing the concept.}
+\prompt{인수인계 컨셉은 버리고. 걍 나만의 사무실 여러개를 만들어주고, 내가 나만의 선호도 혹은 맥락을 제공해주면 그거에 맞춤형으로 조언을 해주는 사무실을 구성해주는 컨셉 어떰?}
+\emph{``Drop the hand-over idea. Just let me make several offices of my own; when I give my preferences or context, the office gives advice tailored to them.''} This became MyOffice.
+
+\needspace{5\baselineskip}
+\textbf{Prompt 3 --- Setting the requirements.}
+\prompt{MyOffice로 ㄱㄱ. 사이트 언어는 한국어 영어 둘다. ai 답변언어는 사용자의 언어에 맞춰서. … 디자인은 직접 만들어봐. … 예시 사무실은 경제 팀, 연구실, 공부방.}
+\emph{``Go with MyOffice. Site in both Korean and English; AI replies in the user's language. Make the design yourself. Sample offices: Economics Team, Research Lab, Study Room.''}
+
+\needspace{5\baselineskip}
+\textbf{Prompt 4 --- Packing in computer science.}
+\prompt{너 노션이랑 다른거 접속할 수 있냐? 거기 보면 여러개의 컴퓨터 사이언스 지식들이 있잖아. 그런거 융합체로 가능한한 고봉밥처럼 눌러담고 싶음. 지식의 집약체 느낌으로. 뭐뭐 채택하면 좋을지 분석해봐.}
+\emph{``Can you read my Notion? There is a lot of CS knowledge there. I want to pack in as much as possible, like a heaping bowl of rice. Analyse what to adopt.''}
+Result: TF-IDF retrieval, regression forecast, heap, topological sort, scheduling, FSM, LRU cache, A* and hashing, each doing a real job in the app. Concepts with no real job (assembly, SVM, PCA) were rejected on purpose.
+
+\needspace{5\baselineskip}
+\textbf{Prompt 5 --- Reviewing with many agents.}
+\prompt{깐깐한 보조 에이전트 5명을 소환해서 마개조해보도록해. 난잡한 느낌을 없애고 최대한 ux ui를 개선하도록!}
+\emph{``Summon five strict helper agents and overhaul it. Remove the cluttered feel and improve the UX/UI as much as possible.''}
+
+\needspace{5\baselineskip}
+\textbf{Prompt 6 --- Making the advisor useful.}
+\prompt{애가 너무 멍청한데? 그래프를 만들어달라 했는데 자꾸 날 뭔가 시키려고 함 \quad…\quad chartgpt 알지? 약간 그런 느낌으로 해야해. 다만 다양한 분야에 있어서 그런 느낌으로 가도록}
+\emph{``It's too dumb. I asked for a graph and it keeps telling me to do things.'' \ldots\ ``You know ChartGPT? It should feel like that, across many topics.''} This led to real charts and the proactive advisor.
+
+\needspace{5\baselineskip}
+\textbf{Prompt 7 --- Less text.}
+\prompt{전반적으로 텍스트양을 줄이고, 아이콘만으로도 직관적으로 사이트 기능을 확인할 수 있도록 할 것}
+\emph{``Reduce the amount of text overall, so the site's functions are clear from icons alone.''} This led to the icon-first interface.
+
+\section{What I Changed or Improved in the AI's Output}
+\begin{itemize}
+\item \key{Topic and concept.} The first ideas were a lab hand-over tool and features built around CNN/RNN. I rejected both and steered toward a general personal-office service that a grader can try without typing anything (sample offices).
+\item \key{Original design.} I asked for a game-like look, but the artwork had to be original: every sprite is drawn in code, with no copied game assets.
+\item \key{Advisor behaviour.} The first advisor explained how to make a chart in Excel instead of making it; when pushed, it drew text bars with wrong lengths (one finished task shown as seven blocks). I required real charts: the model now returns numbers only, the server counts my tasks and validates the chart, and the browser draws it.
+\item \key{Too much text.} The AI-written interface explained everything in sentences. I had it cut copy on every page and turn buttons into icons that keep their names for hover and screen readers.
+\item \key{Honesty about AI numbers.} On the live site the advisor drew Korean interest rates that did not match reality. Instead of presenting them as facts, every AI chart now carries an ``AI estimate'' caption, and the limitation is stated in the PRD.
+\item \key{Scope on the deadline day.} When I asked about a login, I chose a ``Start over'' button over a full login system, to keep the release stable, and documented the limitation.
+\end{itemize}
+
+\section{Bugs, Errors and Limitations Found, and How They Were Fixed}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{0.5cm}YY@{}}
+\toprule
+\textbf{\#} & \textbf{Problem} & \textbf{Fix}\\
+\midrule
+1 & AI replies showed raw markdown and code fences in the plain-text chat & Server strips markdown before replying (\texttt{00edcac})\\
+2 & An office id that does not exist showed a broken page & ``Office not found'' view with a link back (\texttt{00edcac})\\
+3 & The model computed weekdays and days left wrongly & The server computes dates and states them as facts in the prompt\\
+4 & A stray brace in the CSS silently disabled every rule after it & Removed, and brace balance checked\\
+5 & Quick-add with an impossible date (\texttt{@02-30}) threw an error & Dates are validated and left as text when invalid; covered by a test\\
+6 & An English question did not find a Korean sample note & Sample notes are indexed in both languages\\
+7 & Advisor charts were drawn as wrong text bars & Chart spec validated on the server and drawn as SVG (\texttt{0522095})\\
+8 & The model formatted charts loosely (multi-line JSON, backticks, \texttt{"5.1\%"}) & Lenient parser that stays strict about content, with tests (\texttt{5956eb4})\\
+9 & The one-tap done buttons did nothing: they changed a copy of the task & Look up the stored task by id (\texttt{5d66f74})\\
+10 & One broken chart saved in the chat froze the Chat tab, even after reload & The browser re-validates stored charts and skips bad ones (\texttt{5d66f74})\\
+11 & Removing a due date while editing kept the old one; editing a sample office lost its other language & Clear the due date before applying edits; keep bilingual text unless the field changed (\texttt{5d66f74})\\
+12 & The advisor repeated chart numbers as a list and skipped follow-up questions & Prompt rules with a literal example line, re-checked on the live site (\texttt{8d055b8})\\
+13 & The API key was pasted into the AI chat during setup & Replaced the key at once; it lives only in Vercel environment variables, and the git history was checked for secrets\\
+14 & \texttt{git push} failed with keychain error \texttt{-25308} over remote desktop & Unlocked the macOS keychain and pushed again\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Remaining limitations.} No login or sync between devices; AI figures about the world can be wrong (labelled as estimates); the AI endpoint has no per-user rate limit.
+
+\section{Reflection}
+The AI was fastest at producing code and slowest at judging whether the product felt right. Every real improvement started from me using the site and saying what felt wrong (``it keeps telling me to do things'', ``too much text''), and from asking several AI reviewers with different roles to check the same build. Verifying on the live site mattered: two problems (the missing follow-up questions and the wrong interest rates) only appeared there.
+
+\section{Final Deployment}
+\begin{itemize}
+\item \key{Live site:} \liveurl
+\item \key{GitHub:} \repourl
+\end{itemize}
+\end{document}

@@ -1,0 +1,10 @@
+MyOffice — Introduction to AI Programming, Assignment 3
+Heeseon Yoo (20230906)
+
+Live site (Vercel):  https://myoffice-sand.vercel.app
+GitHub repository:   https://github.com/heeseon28/MyOffice
+
+Files in this folder
+  01_PRD.pdf                     Product Requirements Document
+  02_AI_Development_Report.pdf   AI development report
+  source/                        LaTeX sources (build: latexmk -xelatex PRD.tex AI_Development_Report.tex)
