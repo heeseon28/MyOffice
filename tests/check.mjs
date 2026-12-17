@@ -171,7 +171,8 @@ console.log('All checks passed');
 assert.equal(taskCharts([{ done: true }, { done: false, due: '2026-12-20' }, { done: false, due: '2026-12-20' }]), 'Done: 1, Open: 2. Open tasks per due date: 2026-12-20: 2');
 {
   const r = parseChart('Here.\nCHART: {"type":"line","title":"CPI","unit":"%","labels":["2021","2022"],"values":[2.5,"5.1"]}\nUp.');
-  assert.deepEqual(r, { text: 'Here.\nUp.', chart: { type: 'line', title: 'CPI', unit: '%', labels: ['2021', '2022'], values: [2.5, 5.1] } });
+  assert.deepEqual(r, { text: 'Here.\nUp.', chart: { type: 'bar', title: 'CPI', unit: '%', labels: ['2021', '2022'], values: [2.5, 5.1] } }); // 2-point line -> bar
+  assert.equal(parseChart('CHART: {"type":"line","labels":["1","2","3"],"values":[1,2,3]}').chart.type, 'line');
   assert.equal(parseChart('CHART: {"type":"pie","labels":["a","b"],"values":[-1,2]}').chart, null); // negative pie slice
   assert.equal(parseChart('CHART: {"type":"bar","labels":["a"],"values":[1]}').chart, null); // too few items
   assert.equal(parseChart('CHART: {broken').chart, null);
@@ -184,6 +185,7 @@ assert.equal(taskCharts([{ done: true }, { done: false, due: '2026-12-20' }, { d
   assert.equal(parseChart('my chart: see {"x":1}').chart, null); // lowercase prose is not a spec
   assert.deepEqual(parseNext('Hi.\nNEXT: 그래프 | 계획 짜줘 |  ').next, ['그래프', '계획 짜줘']);
   assert.equal(parseNext('Hi.\nNEXT: a | b').text, 'Hi.');
+  assert.deepEqual(parseNext('Hi.\nNEXT: 차트 색 바꿔 | 일정 짜줘 | Change chart color').next, ['일정 짜줘']);
 }
 console.log('chart spec ok');
 assert.equal(parseTask('Zero ~0m', [], '2026-12-17').est, 1); // never a 0-minute block

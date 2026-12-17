@@ -90,7 +90,9 @@ export function parseChart(text) {
       labels.length === values.length &&
       values.every(Number.isFinite) &&
       (c.type !== 'pie' || (values.every((v) => v >= 0) && values.some((v) => v > 0)));
-    return { text: rest, chart: ok ? { type: c.type, title: str(c.title, 80), unit: str(c.unit, 12), labels, values } : null };
+    // A line needs a trend: with fewer than 3 points it says nothing a bar does not
+    const type = c.type === 'line' && labels.length < 3 ? 'bar' : c.type;
+    return { text: rest, chart: ok ? { type, title: str(c.title, 80), unit: str(c.unit, 12), labels, values } : null };
   } catch {
     return { text: rest, chart: null };
   }
@@ -100,7 +102,8 @@ export function parseChart(text) {
 export function parseNext(text) {
   const m = text.match(/^[ \t•*-]*NEXT\s*:\s*(.+)$/m);
   if (!m) return { text, next: [] };
-  const next = m[1].split('|').map((x) => x.trim().slice(0, 60)).filter(Boolean).slice(0, 3);
+  // The advisor cannot style charts, so never offer it
+  const next = m[1].split('|').map((x) => x.trim().slice(0, 60)).filter((x) => x && !/색|colou?r|스타일|style/i.test(x)).slice(0, 3);
   return { text: text.replace(m[0], '').trim(), next };
 }
 
