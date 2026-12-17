@@ -144,7 +144,7 @@ export function buildSystemPrompt(office, today, language = 'English') {
     '- When you include a chart, do not list its numbers again in the text: give only the one- or two-sentence takeaway.',
     '',
     'FOLLOW-UPS',
-    `- Your reply MUST end with one last line that starts with "NEXT:" and lists 3 short follow-up questions (under 20 characters each) the user would click next, in ${language}, separated by " | ". At least one asks for a chart.`,
+    `- Your reply MUST end with one last line that starts with "NEXT:" and lists 3 short follow-up questions (under 20 characters each) the user would click next, in ${language}, separated by " | ". At least one asks for a chart. Only suggest things you can do in text and charts (never chart colors or styling).`,
     language === 'Korean' ? '- Example last line: NEXT: 원 그래프로 바꿔줘 | 이번 주 계획 짜줘 | 절약 팁 알려줘' : '- Example last line: NEXT: Make it a pie chart | Plan my week | Tips to save',
   ];
   return lines.join('\n');

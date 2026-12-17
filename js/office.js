@@ -213,7 +213,8 @@ function renderAdvisor() {
   const log = el('div', { className: 'chat-log' });
   office.chat.forEach((m) => {
     const bubble = el('div', { className: `msg ${m.role}` }, el('div', { textContent: tx(m.content) }));
-    if (validChart(m.chart)) bubble.insertBefore(chartEl(m.chart), bubble.firstChild.nextSibling);
+    // The model charts from memory, not live data, so every AI chart carries a short caveat.
+    if (validChart(m.chart)) bubble.insertBefore(el('figure', { className: 'ai-chart' }, chartEl(m.chart), el('figcaption', { textContent: t('chat.chartNote') })), bubble.firstChild.nextSibling);
     if (m.role === 'assistant' && tx(m.content)) {
       const text = tx(m.content);
       const pinned = office.whiteboard.some((p) => tx(p) === text);
