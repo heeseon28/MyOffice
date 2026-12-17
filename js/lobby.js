@@ -16,6 +16,7 @@ function render() {
     const sprite = el('span', { className: 'obj-svg' });
     sprite.innerHTML = doorSVG(theme.door, theme.dark);
     door.append(el('span', { className: 'door-sign', textContent: tx(o.name) }), sprite);
+    if (o.id.startsWith('sample-')) door.append(el('span', { className: 'sample-tag', textContent: t('lobby.sample') }));
 
     const pct = progress(o);
     const bar = el('div', { className: 'bar' }, el('div', { className: 'bar-fill' }));

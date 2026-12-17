@@ -152,6 +152,9 @@ export function buildSystemPrompt(office, today, language = 'English') {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  // Other websites may not use this endpoint (scripts can still fake Origin; shortcut: no per-user rate limit, add one if abused)
+  const origin = req.headers.origin;
+  if (origin && origin.replace(/^https?:\/\//, '') !== req.headers.host) return res.status(403).json({ error: 'Forbidden' });
   const key = process.env.GROQ_API_KEY;
   if (!key) return res.status(500).json({ error: 'Server is missing GROQ_API_KEY' });
 
