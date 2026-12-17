@@ -7,7 +7,7 @@
 \doctitle{MyOffice}{How AI tools were used to plan, build, test and fix the service}{AI Development Report}
 
 \section*{Summary}
-MyOffice was built with an AI coding agent from the first idea to the deployed site. I decided \emph{what} to build and judged the results; the AI wrote the PRD drafts, all code and tests, and ran reviews. The work happened in two sessions (12/07 and 12/17, KST) and every step is recorded in the git history. The most important human decisions were steering the topic away from forced CNN/RNN use, insisting that the advisor \emph{do} the work (real charts instead of instructions), and cutting text in favour of icons. Fourteen problems found along the way, and their fixes, are listed in Section~5.
+MyOffice was built with an AI coding agent from the first idea to the deployed site. I set the direction and requirements, the AI generated drafts, code and tests from them, and I reviewed, tested and corrected the results on the live site; Section~6 explains how the core logic works. The work happened in two sessions (12/07 and 12/17, KST) and every step is recorded in the git history. The most important human decisions were steering the topic away from forced CNN/RNN use, insisting that the advisor \emph{do} the work (real charts instead of instructions), and cutting text in favour of icons. Fourteen problems found along the way, and their fixes, are listed in Section~5.
 
 \section{AI Tools Used}
 \begin{center}\small
@@ -34,7 +34,7 @@ Headless Chrome (DevTools protocol) & Automated screenshots and checks at deskto
 \midrule
 12/07 & Read the handout, brainstorm topics & A checklist of deliverables; two rounds of topic ideas narrowed to MyOffice\\
 12/07 & PRD draft & Sections 1--9 written before any code\\
-12/07 & First build and deploy & Five pages, pixel art drawn as SVG in code, KO/EN dictionary, Vercel function (\texttt{b1ae80c}--\texttt{00edcac})\\
+12/07 & First build and deploy & Four pages, pixel art drawn as SVG in code, KO/EN dictionary, Vercel function (\texttt{b1ae80c}--\texttt{00edcac})\\
 12/07 & CS engine from my course notes & Nine algorithms in \texttt{js/engine/} with unit tests, plus the Engine Room page (\texttt{9c2fd69})\\
 12/07 & First review round (5 agents) & Calmer layout, one consistent task order (\texttt{1e537a5})\\
 12/17 & Advisor upgrade & Real charts, follow-up questions, proactive briefing (\texttt{164cfb0}--\texttt{0522095})\\
@@ -119,6 +119,14 @@ Result: TF-IDF retrieval, regression forecast, heap, topological sort, schedulin
 \end{center}
 
 \textbf{Remaining limitations.} No login or sync between devices; AI figures about the world can be wrong (labelled as estimates); the AI endpoint has no per-user rate limit.
+
+\section{How the Core Logic Works}
+\begin{itemize}
+\item \key{Context for every question.} The browser sends the office (goal, deadline, preferences, tasks, pinned plans) with the question to \texttt{api/ai.js}. The server checks sizes and formats, computes days left itself, picks the three most relevant notes and builds the system prompt. The Groq key stays on the server.
+\item \key{Relevant notes (TF-IDF).} The question and each note become word-weight vectors; words common to every note weigh less. Notes are ranked by cosine similarity to the question and only the top three are sent, which keeps the prompt short and on topic.
+\item \key{Next task (heap + topological sort).} Each open task scores importance $\times$ 10/(days left + 1). Kahn's algorithm releases a task only when its prerequisites are done, and a binary heap returns the highest-scoring ready task first ($O(\log n)$ per step).
+\item \key{Charts.} The model returns only numbers in one \texttt{CHART:} line; the server validates them (and replaces task numbers with exact counts), and the browser draws SVG with \texttt{textContent}, so model text is never run as HTML.
+\end{itemize}
 
 \section{Reflection}
 The AI was fastest at producing code and slowest at judging whether the product felt right. Every real improvement started from me using the site and saying what felt wrong (``it keeps telling me to do things'', ``too much text''), and from asking several AI reviewers with different roles to check the same build. Verifying on the live site mattered: two problems (the missing follow-up questions and the wrong interest rates) only appeared there.

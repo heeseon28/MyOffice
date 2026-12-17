@@ -94,6 +94,13 @@ vercel dev
 
 Without a key, every page still works; only the AI advisor shows an error with a retry button.
 
+Quickest look without Vercel or a key (everything except the AI chat):
+
+```bash
+npx serve .
+# open http://localhost:3000
+```
+
 Run the self-checks:
 
 ```bash

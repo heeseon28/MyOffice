@@ -6,7 +6,7 @@
 \begin{document}
 \doctitle{MyOffice}{Your pixel mini offices, each with an AI advisor that remembers your context}{Product Requirements Document}
 
-{\small\color{muted}First draft 2026-12-07 (written before any code)\quad|\quad Final version 2026-12-17 (v4.0)}
+{\small\color{muted}First draft 2026-12-07, written before the code and committed with the first prototype (\texttt{b1ae80c})\quad|\quad Final version 2026-12-17 (v4.0)}
 
 \section*{Summary}
 MyOffice is a web service where a student builds one small pixel-art \key{office} for each goal: a team project, a research lab, an exam. Each office stores its goal, deadline, preferences and notes. The \key{AI advisor} living in that office answers with this context, in the language the user writes in, draws \key{charts} on request, and speaks first with a short briefing. Advice does not disappear into a chat log: it becomes pinned plans and checkable tasks with a progress bar.
@@ -32,7 +32,7 @@ Numbers are hard to read in prose & The advisor returns bar, line and pie charts
 \item The user creates an \key{office for each goal} with a goal, deadline and preferences (for example ``morning person'', ``keep answers short'', ``beginner in Python'').
 \item Inside the office an \key{AI advisor character} answers using that office's saved context, in the language the user writes in (Korean or English).
 \item Useful advice is \key{pinned to the Plan tab}, tasks go on the \key{Tasks tab} with a progress bar, and the advisor can \key{draw charts} (bar, line, pie) for any topic.
-\item The advisor is \key{proactive}: it opens with a briefing (next task, overdue tasks, finish forecast) and suggests three follow-up questions after every answer.
+\item The advisor is \key{proactive}: it opens with a briefing (next task, overdue tasks, finish forecast) and suggests up to three follow-up questions after every answer.
 \end{enumerate}
 
 \begin{center}\small
@@ -85,7 +85,7 @@ Self-studying student & Study Room & A study plan that fits the remaining days &
 \item She asks in Korean ``이번 주에 뭐 해야 해?'' (``What should I do this week?''). The advisor answers in Korean with a short, beginner-friendly weekly plan that respects her deadline and morning habit.
 \item She pins the plan to the Plan tab and adds three tasks on the Tasks tab, using the star, calendar and timer buttons for importance, due date and time.
 \item She checks off one task: the progress bar moves from 0\% to 33\%, and the advisor says which task is next.
-\item She asks ``진행 상황 그래프로 보여줘'' (``Show my progress as a chart'') and gets a bar chart with three follow-up questions.
+\item She asks ``진행 상황 그래프로 보여줘'' (``Show my progress as a chart'') and gets a bar chart with follow-up questions.
 \end{enumerate}
 
 \subsection*{Scenario B --- Switching context to the Economics Team}
@@ -119,7 +119,7 @@ F15 & Today's plan & Fills today's free time in the recommended order; the Engin
 F16 & States, cache, undo & Advisor reacts through a finite state machine; an identical request in a session comes from an LRU cache; failed calls retry with backoff; deleted tasks, notes and pins can be undone & Nice\\
 F17 & Engine Room page & Every algorithm above running live on an office's data, with the course it comes from & Should\\
 F18 & AI charts & The advisor returns a chart spec; the server validates it and the browser draws a bar, line or pie chart (SVG) labelled ``AI estimate'' & Should\\
-F19 & Proactive advisor & Briefing card (next task with one-tap done, overdue tasks, forecast) and three AI-suggested follow-up questions & Should\\
+F19 & Proactive advisor & Briefing card (next task with one-tap done, overdue tasks, forecast) and up to three AI-suggested follow-up questions & Should\\
 F20 & Icon-first interface & Icons for navigation, tabs and actions; every icon keeps a text label for hover and screen readers & Nice\\
 F21 & Start over & A Lobby button deletes this browser's data and restores the samples, after confirmation & Nice\\
 \bottomrule
@@ -186,12 +186,12 @@ Deployment & GitHub $\rightarrow$ Vercel auto-deploy & Every push is deployed\\
 \begin{itemize}
 \item Each request builds a system prompt from the goal, the deadline (weekday and days left computed on the server), preferences, advisor role, tasks with due dates, pinned plans, the three most relevant notes, exact task counts and the planner's recommended order and forecast.
 \item The server detects the language of the user's message and tells the model to reply only in that language.
-\item Prompt rules: do the work instead of handing it back; keep answers short (about 80 words); add one \texttt{CHART:} line when a chart helps; end with a \texttt{NEXT:} line of three follow-up questions.
+\item Prompt rules: do the work instead of handing it back; keep answers short (about 80 words); add one \texttt{CHART:} line when a chart helps; end with a \texttt{NEXT:} line of up to three follow-up questions (the server drops any it cannot act on, such as chart colours).
 \item The server parses and validates \texttt{CHART:} and \texttt{NEXT:}; the browser re-checks stored charts and never inserts model output as HTML.
 \item Only the 12 most recent messages are sent, earlier charts included, so ``make it a pie chart'' works. Settings: temperature 0.4, low reasoning effort, 25-second timeout.
 \end{itemize}
 
-\textbf{Security and error handling.} The Groq key exists only in Vercel environment variables. Input is size-checked on the server (field lengths, date format, 12 messages of at most 2000 characters). Rate-limited calls retry with exponential backoff; if a call still fails the chat shows a retry button. All non-AI features keep working without the AI.
+\textbf{Security and error handling.} The Groq key exists only in Vercel environment variables, and the AI function refuses calls coming from other websites (origin check). Input is size-checked on the server (field lengths, date format, 12 messages of at most 2000 characters). Rate-limited calls retry with exponential backoff; if a call still fails the chat shows a retry button. All non-AI features keep working without the AI.
 
 \textbf{Algorithms inside the app} (hand-written in \texttt{js/engine/}, tested by \texttt{npm test}).
 \begin{center}\small
@@ -226,8 +226,13 @@ FNV-1a hash & A stable advisor look from the office name\\
 \item \key{Navigation}: a top bar (Home, Lobby, Engine Room, Guide, KO/EN) on every page, icon-only on phones, and a back button in each office.
 \item \key{Icon-first, little text}: actions are icons (send, pin, clear, add, edit, done, quick-add); every icon keeps its name as a tooltip and an accessible label.
 \end{itemize}
+\begin{center}
+\includegraphics[width=0.92\linewidth]{office.png}
+\captionof{figure}{The Office page as built (Economics Team sample): pixel scene with count badges on the left; Chat tab with the briefing card, follow-up buttons and input on the right.}
+\end{center}
 \textbf{UX principles.} (1) The office remembers, so the user does not repeat themselves. (2) Advice becomes something visible: a plan, a task or a chart. (3) New visitors understand the service within one click through the sample offices. (4) Planning should feel like playing.
 
+\needspace{14\baselineskip}
 \section{Milestones}
 The plan spread the work over ten days. With AI assistance the core was built on the first day, so the actual dates are earlier; each step is visible in the git history.
 
@@ -236,7 +241,7 @@ The plan spread the work over ten days. With AI assistance the core was built on
 \toprule
 \textbf{Planned} & \textbf{Actual} & \textbf{Milestone} & \textbf{Completion criteria}\\
 \midrule
-12/08 & 12/07 & PRD complete & First draft of this document, before any code\\
+12/08 & 12/07 & PRD complete & First draft of this document (sections 1--9)\\
 12/10 & 12/07 & First prototype & Home, Lobby, Office and Guide pages; offices in \texttt{localStorage}; KO/EN toggle (commit \texttt{b1ae80c})\\
 12/12 & 12/07 & Office features & Pixel scene, tasks, plan and notes working\\
 12/14 & 12/07 & AI integration and first deploy & Context-aware advisor on Vercel (\texttt{d3a2459}, \texttt{00edcac})\\
