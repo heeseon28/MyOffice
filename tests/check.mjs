@@ -54,6 +54,7 @@ assert.match(prompt, /2027-06-15 \(Tuesday, 189 days from today\)/);
 assert.equal(replyLanguage('이번 주에 뭐 해야 해?'), 'Korean');
 assert.equal(replyLanguage('What should I do tonight?'), 'English');
 assert.match(buildSystemPrompt(ok.office, ok.today, 'Korean'), /Reply ONLY in Korean/);
+assert.match(buildSystemPrompt(ok.office, ok.today), /text bar chart/);
 
 assert.equal(toPlainText('**Plan**\n  * step\n- item\n## Title\n2 * 3 = 6'), 'Plan\n  • step\n• item\nTitle\n2 * 3 = 6');
 assert.equal(toPlainText('Code:\n```python\nprint(1)\n```\nDone'), 'Code:\nprint(1)\nDone');

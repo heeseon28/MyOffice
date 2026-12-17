@@ -74,8 +74,10 @@ export function buildSystemPrompt(office, today, language = 'English') {
     '- Use the dates and weekdays given above exactly; do not compute weekdays yourself.',
     '- When suggesting what to do next, follow the recommended task order from the planner analysis unless the user asks otherwise.',
     '- Stay in character as a supportive mentor, but keep role-play light.',
+    '- Do what the user asks yourself, right now, in this reply. Never hand the work back (no "try making...", "you could use Excel", "first tell me..."). Only give the user tasks when they ask for advice or a plan.',
+    '- If the user asks for a chart or graph, draw it in the reply as a text bar chart from the context data: one line per item, "label  ████████ value", scaled so the largest bar is about 20 blocks, then one line explaining what it shows. Good data: tasks done vs open, tasks per due date, days left. Use only numbers from the context; never invent data.',
     '- Use plain text only: no markdown tables, headings, or bold markers.',
-    '- If important information is missing, ask one short clarifying question.',
+    '- If information is missing, make a sensible assumption, say it in one short line, and still answer.',
   ];
   return lines.join('\n');
 }
